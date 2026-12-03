@@ -22,14 +22,17 @@ const interval = setInterval(() => {
 }, 250);
 
 // Re-apply patches after profile switches or client reinitialization (#786)
-let repatchTimer = null;
-window.addEventListener('hashchange', () => {
-  clearTimeout(repatchTimer);
-  repatchTimer = setTimeout(() => {
-    patchResolveCommand();
-    patchYttvJson();
-  }, 400);
-});
+if (typeof window !== 'undefined' && !window.__ttxHashListenerAdded) {
+  window.__ttxHashListenerAdded = true;
+  let repatchTimer = null;
+  window.addEventListener('hashchange', () => {
+    clearTimeout(repatchTimer);
+    repatchTimer = setTimeout(() => {
+      patchResolveCommand();
+      patchYttvJson();
+    }, 400);
+  });
+}
 
 let keyTimeout = null;
 
@@ -47,6 +50,10 @@ const keys = {
 };
 
 function execute_once_dom_loaded() {
+  if (typeof window !== 'undefined') {
+    if (window.__ttxUiDomInitialized) return;
+    window.__ttxUiDomInitialized = true;
+  }
   // Inject CSS safely into a dedicated style tag
   const existingStyle = document.getElementById('ttx-base-style');
   if (!existingStyle) {

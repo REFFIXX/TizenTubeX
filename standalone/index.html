@@ -99,7 +99,7 @@
 
         var COBALT_PRIMARY_TARGET = "com.samsung.tv.cobalt-app-test";
         var COBALT_FALLBACK_TARGET = "com.samsung.tv.cobalt-yt";
-        var SERVICE_HEALTH_URL = "http://127.0.0.1:8200/__tizentubex__/health";
+        var SERVICE_HEALTH_URL = "http://127.0.0.1:8210/__tizentubex__/health";
         var MAX_WAIT_MS = 25000;
 
         var canRetry = false;
@@ -188,9 +188,9 @@
             if (launching) return;
             launching = true;
             var host = proxyHost || reachedProxyHost || "127.0.0.2";
-            setUi("Starting TizenTubeX…", "Proxy verified on " + host + ":8201 • Opening " + targetId, false);
+            setUi("Starting TizenTubeX…", "Proxy verified on " + host + ":8211 • Opening " + targetId, false);
 
-            var flags = " --base_url=https://www.youtube.com/tv --proxy=http://" + host + ":8201 --content=/home/owner/share/tizentubex-content --dial_name=TizenTubeX --use_eden";
+            var flags = " --base_url=https://www.youtube.com/tv --proxy=http://" + host + ":8211 --content=/home/owner/share/tizentubex-content --dial_name=TizenTubeX --use_eden";
             try {
                 var controlData = [new tizen.ApplicationControlData("USERDATA", [flags])];
                 var control = new tizen.ApplicationControl(
@@ -230,13 +230,13 @@
         }
 
         function verifyProxyPingAndLaunch(startedAt) {
-            xhrGetJson("http://127.0.0.2:8201/__tizentubex__/ping", 1500, function (err) {
+            xhrGetJson("http://127.0.0.2:8211/__tizentubex__/ping", 1500, function (err) {
                 if (!err) {
                     reachedProxyHost = "127.0.0.2";
                     launchNativeCobalt(COBALT_PRIMARY_TARGET, reachedProxyHost);
                     return;
                 }
-                xhrGetJson("http://127.0.0.1:8201/__tizentubex__/ping", 1500, function (errLocal) {
+                xhrGetJson("http://127.0.0.1:8211/__tizentubex__/ping", 1500, function (errLocal) {
                     if (!errLocal) {
                         reachedProxyHost = "127.0.0.1";
                         launchNativeCobalt(COBALT_PRIMARY_TARGET, reachedProxyHost);
@@ -244,8 +244,8 @@
                     }
                     if (Date.now() - startedAt > MAX_WAIT_MS) {
                         showDiagnostic(
-                            "Proxy listener not reachable on :8201",
-                            "StandaloneService started, but :8201 did not answer /__tizentubex__/ping.\nTizenTubeX will not fall back to stock YouTube with ads.",
+                            "Proxy listener not reachable on :8211",
+                            "StandaloneService started, but :8211 did not answer /__tizentubex__/ping.\nTizenTubeX will not fall back to stock YouTube with ads.",
                             false
                         );
                         return;
@@ -259,16 +259,16 @@
 
         function fallbackLegacyWebView() {
             var args = getRequestedArgs();
-            xhrGetJson("http://localhost:8200/tizentubex/getState", 2000, function (err, res) {
+            xhrGetJson("http://localhost:8210/tizentubex/getState", 2000, function (err, res) {
                 if (!err && res && res.canConnectToDaemon && !res.isConnecting) {
-                    xhrGetJson("http://localhost:8200/tizentubex/debugger" + (args ? ("?" + args) : ""), 2000, function () {});
+                    xhrGetJson("http://localhost:8210/tizentubex/debugger" + (args ? ("?" + args) : ""), 2000, function () {});
                     try { if (currentApp) currentApp.exit(); } catch (_) {}
                 } else if (!err && res && !res.canConnectToDaemon) {
-                    location.href = "http://localhost:8200/tv?additionalDataUrl=http%3A%2F%2Flocalhost%3A8195%2Fdial%2Fapps%2FYouTube" + (args ? ("&" + args) : "");
+                    location.href = "http://localhost:8210/tv?additionalDataUrl=http%3A%2F%2Flocalhost%3A8195%2Fdial%2Fapps%2FYouTube" + (args ? ("&" + args) : "");
                 } else {
                     showDiagnostic(
                         "Legacy WebView mode unavailable",
-                        "Could not read /tizentubex/getState from StandaloneService on :8200.",
+                        "Could not read /tizentubex/getState from StandaloneService on :8210.",
                         false
                     );
                 }
@@ -284,7 +284,7 @@
                         return;
                     }
                     if (health.cobaltSetupOk && health.proxyReady) {
-                        setUi("Verifying ad-block proxy…", "Checking local proxy on :8201", false);
+                        setUi("Verifying ad-block proxy…", "Checking local proxy on :8211", false);
                         verifyProxyPingAndLaunch(startedAt);
                         return;
                     }
@@ -296,7 +296,7 @@
 
                 if (Date.now() - startedAt > MAX_WAIT_MS) {
                     showDiagnostic(
-                        "StandaloneService not responding on :8200",
+                        "StandaloneService not responding on :8210",
                         "The background proxy service did not answer within " + Math.round(MAX_WAIT_MS / 1000) + "s.\nTizenTubeX will not fall back to stock YouTube with ads.",
                         false
                     );

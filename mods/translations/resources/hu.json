@@ -4,14 +4,6 @@
     ],
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "Közösségi Média Linkek",
-                "qrCodeScanMessage": "Nyisd meg a(z) {{name}} oldalt a QR kód szkennelésével!",
-                "announcements": "Announcements",
-                "group": "Group",
-                "website": "Website",
-                "githubSponsors": "GitHub Sponsors"
-            },
             "adBlock": "Hirdetésblokkolás",
             "sponsorblock": {
                 "title": "SponsorBlock beállítások",
@@ -236,20 +228,8 @@
         },
         "ttSettings": {
             "title": "TizenTubeX beállítások",
-            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "madeByText": "TizenTubeX by REFFIXX",
             "summary": "Nyisd meg a TizenTubeX beállításokat"
-        },
-        "supportTT": {
-            "title": "Támogasd a TizenTubeX-ot",
-            "subtitle": "❤️ Fejezd ki a köszöneted a TizenTubeX és azok fejlesztései felé",
-            "content": {
-                "1": "Ha tetszik a TizenTubeX és támogatnád a fejlesztését:",
-                "2": "1. Csillagozd be a GitHub-on, hogy többekhez eljusson",
-                "3": "2. Oszd meg a TizenTubeX-ot másokkal",
-                "4": "Ha anyagilag is szeretnéd támogatni, a következő linkeken megteheted:",
-                "5": "- Hívj meg egy kávéra: https://www.buymeacoffee.com/reisxd (inkább ezen)",
-                "6": "- GitHub szponzorok: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {

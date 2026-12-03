@@ -6,14 +6,6 @@
     ],
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "Link-uri pentru rețelele de socializare",
-                "qrCodeScanMessage": "Poți vizita pagina {{name}} scanând codul QR de mai jos.",
-                "announcements": "Announcements",
-                "group": "Group",
-                "website": "Website",
-                "githubSponsors": "GitHub Sponsors"
-            },
             "adBlock": "AdBlock",
             "sponsorblock": {
                 "title": "Setări SponsorBlock",
@@ -238,20 +230,8 @@
         },
         "ttSettings": {
             "title": "Setări TizenTubeX",
-            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "madeByText": "TizenTubeX by REFFIXX",
             "summary": "Deschide setările TizenTubeX"
-        },
-        "supportTT": {
-            "title": "Susține TizenTubeX",
-            "subtitle": "❤️ Arată-ți sprijinul pentru TizenTubeX și dezvoltarea sa",
-            "content": {
-                "1": "Dacă îți place să folosești TizenTubeX și vrei să sprijini dezvoltarea sa, ia în considerare următoarele:",
-                "2": "1. Oferă un star repository-ului de pe GitHub pentru a-i crește vizibilitatea.",
-                "3": "2. Distribuie TizenTubeX altora.",
-                "4": "Dacă dorești să contribui financiar, ia în considerare donațiile:",
-                "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (preferabil)",
-                "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {

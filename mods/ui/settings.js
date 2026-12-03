@@ -346,11 +346,6 @@ export default function modernUI(update, parameters) {
 
                 },
                 {
-                    name: t('settings.options.videoPlayer.options.playbackInfoHud'),
-                    icon: 'INFO',
-                    value: 'enablePlaybackInfoHud'
-                },
-                {
                     name: t('settings.options.videoPlayer.options.returnYouTubeDislike'),
                     icon: 'THUMB_DOWN',
                     value: 'enableReturnYouTubeDislike'
@@ -498,11 +493,6 @@ export default function modernUI(update, parameters) {
                 subtitle: t('settings.options.uiSettings.subtitle')
             },
             options: [
-                {
-                    name: t('settings.options.uiSettings.options.monokaiTheme'),
-                    icon: 'STAR',
-                    value: 'enableMonokaiTheme'
-                },
                 {
                     name: t('settings.options.uiSettings.options.hideWatchedVideos.title'),
                     icon: 'VISIBILITY_OFF',
@@ -745,11 +735,6 @@ export default function modernUI(update, parameters) {
                             })
                         }
                     ]
-                },
-                {
-                    name: t('settings.options.uiSettings.options.sortSubscriptionsByAlphabet'),
-                    icon: 'SUBSCRIPTIONS',
-                    value: 'sortSubscriptionsByAlphabet'
                 },
                 {
                     name: t('settings.options.uiSettings.options.disableChannelsOnSidebar'),

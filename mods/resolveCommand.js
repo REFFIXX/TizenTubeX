@@ -59,6 +59,25 @@ function isShortsPivotCommand(cmd) {
     return cmd?.reelWatchEndpoint?.watchEndpointSource === 'REEL_WATCH_ENDPOINT_SOURCE_SHORTS_PIVOT_BAR';
 }
 
+function hasPopupCustomAction(items, actionName) {
+    if (!Array.isArray(items)) return false;
+    return items.some(item => {
+        const commands = item?.compactLinkRenderer?.serviceEndpoint?.commandExecutorCommand?.commands;
+        return Array.isArray(commands) && commands.some(c => c?.customAction?.action === actionName);
+    });
+}
+
+function isPlaybackSettingsPopupPatched(items) {
+    if (!Array.isArray(items)) return false;
+    return items.some(item => {
+        const iconType = item?.compactLinkRenderer?.icon?.iconType;
+        if (iconType === 'SLOW_MOTION_VIDEO' || iconType === 'SPEEDOMETER') {
+            return item?.compactLinkRenderer?.serviceEndpoint?.signalAction?.customAction?.action === 'TT_SPEED_SETTINGS_SHOW';
+        }
+        return false;
+    });
+}
+
 export function patchResolveCommand() {
     guardShortsFocusKeys();
     for (const key in window._yttv) {
@@ -79,7 +98,7 @@ export function patchResolveCommand() {
                     if (isWatching) return false;
                 }
                 if (cmd.setClientSettingEndpoint) {
-                    // Command to change client settings. Use TizenTube configuration to change settings.
+                    // Command to change client settings. Use TizenTubeX configuration to change settings.
                     for (const settings of cmd.setClientSettingEndpoint.settingDatas) {
                         if (!settings.clientSettingEnum.item.includes('_')) {
                             for (const setting of cmd.setClientSettingEndpoint.settingDatas) {
@@ -126,95 +145,108 @@ export function patchResolveCommand() {
                     customAction(cmd.playlistEditEndpoint.customAction.action, cmd.playlistEditEndpoint.customAction.parameters);
                     return true;
                 } else if (cmd?.openPopupAction?.uniqueId === 'playback-settings') {
-                    // Patch the playback settings popup to use TizenTube speed settings
-                    const items = cmd.openPopupAction.popup.overlaySectionRenderer.overlay.overlayTwoPanelRenderer.actionPanel.overlayPanelRenderer.content.overlayPanelItemListRenderer.items;
-                    for (const item of items) {
-                        const iconType = item?.compactLinkRenderer?.icon?.iconType;
-                        if (iconType === 'SLOW_MOTION_VIDEO' || iconType === 'SPEEDOMETER') {
-                            item.compactLinkRenderer.subtitle && (item.compactLinkRenderer.subtitle.simpleText = t('player.withTizenTube'));
-                            item.compactLinkRenderer.serviceEndpoint = {
-                                clickTrackingParams: "null",
-                                signalAction: {
-                                    customAction: {
-                                        action: 'TT_SPEED_SETTINGS_SHOW',
-                                        parameters: []
-                                    }
+                    // Patch the playback settings popup to use TizenTubeX speed settings (idempotent across reused commands)
+                    const items = cmd.openPopupAction.popup?.overlaySectionRenderer?.overlay?.overlayTwoPanelRenderer?.actionPanel?.overlayPanelRenderer?.content?.overlayPanelItemListRenderer?.items;
+                    if (Array.isArray(items)) {
+                        if (!isPlaybackSettingsPopupPatched(items)) {
+                            for (const item of items) {
+                                const iconType = item?.compactLinkRenderer?.icon?.iconType;
+                                if (iconType === 'SLOW_MOTION_VIDEO' || iconType === 'SPEEDOMETER') {
+                                    item.compactLinkRenderer.subtitle && (item.compactLinkRenderer.subtitle.simpleText = t('player.withTizenTube'));
+                                    item.compactLinkRenderer.serviceEndpoint = {
+                                        clickTrackingParams: "null",
+                                        signalAction: {
+                                            customAction: {
+                                                action: 'TT_SPEED_SETTINGS_SHOW',
+                                                parameters: []
+                                            }
+                                        }
+                                    };
                                 }
-                            };
+                            }
                         }
-                    }
 
-                    cmd.openPopupAction.popup.overlaySectionRenderer.overlay.overlayTwoPanelRenderer.actionPanel.overlayPanelRenderer.content.overlayPanelItemListRenderer.items.splice(2, 0,
-                        buttonItem(
-                            { title: t('player.miniPlayer') },
-                            { icon: 'CLEAR_COOKIES' }, [
-                            {
-                                customAction: {
-                                    action: 'ENTER_MP'
-                                }
-                            }
-                        ])
-                    );
-
-                    cmd.openPopupAction.popup.overlaySectionRenderer.overlay.overlayTwoPanelRenderer.actionPanel.overlayPanelRenderer.content.overlayPanelItemListRenderer.items.splice(3, 0,
-                        buttonItem(
-                            { title: t('settings.options.xtremePlayback.perfHudMode.title') },
-                            { icon: 'INFO' }, [
-                            {
-                                customAction: {
-                                    action: 'TOGGLE_PERFORMANCE_HUD'
-                                }
-                            },
-                            {
-                                signalAction: {
-                                    signal: 'POPUP_BACK'
-                                }
-                            }
-                        ])
-                    );
-
-                    cmd.openPopupAction.popup.overlaySectionRenderer.overlay.overlayTwoPanelRenderer.actionPanel.overlayPanelRenderer.content.overlayPanelItemListRenderer.items.splice(3, 0,
-                        buttonItem(
-                            { title: t('player.share.button') },
-                            { icon: 'OPEN_IN_NEW' }, [
-                            {
-                                customAction: {
-                                    action: 'SHARE'
-                                }
-                            }
-                        ])
-                    );
-
-                    cmd.openPopupAction.popup.overlaySectionRenderer.overlay.overlayTwoPanelRenderer.actionPanel.overlayPanelRenderer.content.overlayPanelItemListRenderer.items.splice(3, 0,
-                        buttonItem(
-                            { title: t('player.screenOff') },
-                            { icon: 'EYE_OFF' }, [
-                            {
-                                customAction: {
-                                    action: 'SCREEN_OFF'
-                                }
-                            }
-                        ])
-                    );
-
-                    if (window.h5vcc && window.h5vcc.tizentube && window.h5vcc.tizentube.HasSystemFeature &&
-                        window.h5vcc.tizentube.HasSystemFeature('android.software.picture_in_picture')) {
-                        cmd.openPopupAction.popup.overlaySectionRenderer.overlay.overlayTwoPanelRenderer.actionPanel.overlayPanelRenderer.content.overlayPanelItemListRenderer.items.splice(3, 0,
-                            buttonItem(
-                                { title: t('player.pictureInPicture') },
-                                { icon: 'TV' }, [
-                                {
-                                    customAction: {
-                                        action: 'ENTER_PIP'
+                        if (!hasPopupCustomAction(items, 'ENTER_MP')) {
+                            items.splice(Math.min(2, items.length), 0,
+                                buttonItem(
+                                    { title: t('player.miniPlayer') },
+                                    { icon: 'CLEAR_COOKIES' }, [
+                                    {
+                                        customAction: {
+                                            action: 'ENTER_MP'
+                                        }
                                     }
-                                },
-                                {
-                                    signalAction: {
-                                        signal: 'POPUP_BACK'
+                                ])
+                            );
+                        }
+
+                        if (!hasPopupCustomAction(items, 'TOGGLE_PERFORMANCE_HUD')) {
+                            items.splice(Math.min(3, items.length), 0,
+                                buttonItem(
+                                    { title: t('settings.options.xtremePlayback.perfHudMode.title') },
+                                    { icon: 'INFO' }, [
+                                    {
+                                        customAction: {
+                                            action: 'TOGGLE_PERFORMANCE_HUD'
+                                        }
+                                    },
+                                    {
+                                        signalAction: {
+                                            signal: 'POPUP_BACK'
+                                        }
                                     }
-                                }
-                            ])
-                        );
+                                ])
+                            );
+                        }
+
+                        if (!hasPopupCustomAction(items, 'SHARE')) {
+                            items.splice(Math.min(3, items.length), 0,
+                                buttonItem(
+                                    { title: t('player.share.button') },
+                                    { icon: 'OPEN_IN_NEW' }, [
+                                    {
+                                        customAction: {
+                                            action: 'SHARE'
+                                        }
+                                    }
+                                ])
+                            );
+                        }
+
+                        if (!hasPopupCustomAction(items, 'SCREEN_OFF')) {
+                            items.splice(Math.min(3, items.length), 0,
+                                buttonItem(
+                                    { title: t('player.screenOff') },
+                                    { icon: 'EYE_OFF' }, [
+                                    {
+                                        customAction: {
+                                            action: 'SCREEN_OFF'
+                                        }
+                                    }
+                                ])
+                            );
+                        }
+
+                        if (window.h5vcc && window.h5vcc.tizentube && window.h5vcc.tizentube.HasSystemFeature &&
+                            window.h5vcc.tizentube.HasSystemFeature('android.software.picture_in_picture') &&
+                            !hasPopupCustomAction(items, 'ENTER_PIP')) {
+                            items.splice(Math.min(3, items.length), 0,
+                                buttonItem(
+                                    { title: t('player.pictureInPicture') },
+                                    { icon: 'TV' }, [
+                                    {
+                                        customAction: {
+                                            action: 'ENTER_PIP'
+                                        }
+                                    },
+                                    {
+                                        signalAction: {
+                                            signal: 'POPUP_BACK'
+                                        }
+                                    }
+                                ])
+                            );
+                        }
                     }
                 } else if (cmd?.watchEndpoint?.videoId) {
                     window.isPipPlaying = false;
@@ -672,7 +704,7 @@ async function markFeedback(parameters, tokenIndex, showReasons) {
         ));
         showModal(extractText(dismissal.dismissalReasonsPrompt), overlayPanelItemListRenderer(buttons), 'tt-feedback-reasons');
     } catch (err) {
-        console.error('TizenTube: failed to mark feedback:', err);
+        console.error('TizenTubeX: failed to mark feedback:', err);
     }
 }
 

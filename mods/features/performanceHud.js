@@ -153,10 +153,10 @@ class PerformanceHudOverlay {
         this.#lastProxyCheck = now;
         fetch('/__tizentubex__/ping', { cache: 'no-store' })
             .then(r => {
-                this.#proxyStatus = r.ok ? 'Proxy OK (:8201)' : `Proxy HTTP ${r.status}`;
+                this.#proxyStatus = r.ok ? 'Proxy OK (:8211)' : `Proxy HTTP ${r.status}`;
             })
             .catch(() => {
-                this.#proxyStatus = window.location?.hostname === 'localhost' ? 'Service (:8200)' : 'Local Injection';
+                this.#proxyStatus = window.location?.hostname === 'localhost' ? 'Service (:8210)' : 'Local Injection';
             });
     }
 

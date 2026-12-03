@@ -310,8 +310,12 @@ function stripAdSlots(node, adBlockEnabled, blockUpsells, signinReminderEnabled,
   }
 }
 
+const transformedObjects = new WeakSet();
+
 export function transformYouTubeJson(r) {
   if (!r || typeof r !== 'object') return r;
+  if (transformedObjects.has(r)) return r;
+  transformedObjects.add(r);
 
   try {
     const adBlockEnabled = configRead('enableAdBlock');
@@ -508,6 +512,11 @@ export function transformYouTubeJson(r) {
         if (window?.sponsorblock?.segments) {
           for (const segment of window.sponsorblock.segments) {
             if (manualSkippedSegments.includes(segment.category)) {
+              const alreadyAdded = r.playerOverlays.playerOverlayRenderer.timelyActionRenderers.some(existing =>
+                existing?.timelyActionRenderer?.actionButtons?.[0]?.buttonRenderer?.command?.showEngagementPanelEndpoint?.customAction?.action === 'SKIP' &&
+                existing?.timelyActionRenderer?.actionButtons?.[0]?.buttonRenderer?.command?.showEngagementPanelEndpoint?.customAction?.parameters?.time === segment.segment[1]
+              );
+              if (alreadyAdded) continue;
               const timelyActionData = timelyAction(
                 t('sponsorblock.toasts.skip', { segment: t(`sponsorblock.segments.${segment.category}`) }),
                 'SKIP_NEXT',
@@ -535,7 +544,10 @@ export function transformYouTubeJson(r) {
     if (r?.transportControls?.transportControlsRenderer?.promotedActions && configRead('enableSponsorBlockHighlight')) {
       if (window?.sponsorblock?.segments) {
         const category = window.sponsorblock.segments.find(seg => seg.category === 'poi_highlight');
-        if (category) {
+        const alreadyHasHighlight = r.transportControls.transportControlsRenderer.promotedActions.some(
+          a => a?.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPONSORBLOCK_HIGHLIGHT'
+        );
+        if (category && !alreadyHasHighlight) {
           r.transportControls.transportControlsRenderer.promotedActions.push({
             type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPONSORBLOCK_HIGHLIGHT',
             button: {
@@ -574,23 +586,28 @@ export function transformYouTubeJson(r) {
       if (browseId) {
         const inSidebar = configRead('sidebarContentsOrder')?.some(orderItem =>
           (typeof orderItem === 'object' ? orderItem.browseId : orderItem) === browseId);
-
-        r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.header.channelHeaderRenderer.buttons.push({
-          buttonRenderer: ButtonRenderer(
-            false,
-            inSidebar ? t('settings.options.uiSettings.options.sortSidebarContents.removeFromSidebar') : t('settings.options.uiSettings.options.sortSidebarContents.addToSidebar'),
-            inSidebar ? 'REMOVE' : 'ADD',
-            {
-              customAction: {
-                action: 'ADD_OR_REMOVE_CHANNEL_TO_SIDEBAR',
-                parameters: {
-                  browseId,
-                  title
+        const buttons = r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.header.channelHeaderRenderer.buttons;
+        const alreadyHasSidebarBtn = buttons.some(
+          b => b?.buttonRenderer?.command?.customAction?.action === 'ADD_OR_REMOVE_CHANNEL_TO_SIDEBAR'
+        );
+        if (!alreadyHasSidebarBtn) {
+          buttons.push({
+            buttonRenderer: ButtonRenderer(
+              false,
+              inSidebar ? t('settings.options.uiSettings.options.sortSidebarContents.removeFromSidebar') : t('settings.options.uiSettings.options.sortSidebarContents.addToSidebar'),
+              inSidebar ? 'REMOVE' : 'ADD',
+              {
+                customAction: {
+                  action: 'ADD_OR_REMOVE_CHANNEL_TO_SIDEBAR',
+                  parameters: {
+                    browseId,
+                    title
+                  }
                 }
               }
-            }
-          )
-        });
+            )
+          });
+        }
       }
     }
   } catch (e) {
@@ -849,7 +866,12 @@ function addLongPress(items) {
       });
       const menuItems = item.tileRenderer ? item.tileRenderer.onLongPressCommand.showMenuCommand.menu.menuRenderer.items
         : item.lockupViewModel.rendererContext.commandContext.onLongPress.innertubeCommand.showMenuCommand.menu.menuRenderer.items;
-      menuItems.push(button);
+      const hasAddToQueue = menuItems.some(
+        m => m?.menuServiceItemRenderer?.serviceEndpoint?.playlistEditEndpoint?.customAction?.action === 'ADD_TO_QUEUE'
+      );
+      if (!hasAddToQueue) {
+        menuItems.push(button);
+      }
       restoreFeedbackMenuItems(item, menuItems);
       addBlockChannelMenuItem(item, menuItems);
       continue;

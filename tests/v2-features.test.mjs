@@ -94,7 +94,7 @@ test('Performance HUD parses Cobalt version and computes drop ratio + buffer hea
     },
     video: { currentTime: 20, buffered: { length: 1, start: () => 0, end: () => 34.5 } },
     userAgent: 'Cobalt/24.lts.3',
-    proxyStatus: 'Proxy OK (:8201)',
+    proxyStatus: 'Proxy OK (:8211)',
     engineStatus: { enabled: true, action: 'Optimal (VP9)' },
     selectedQuality: 'best'
   });
@@ -109,7 +109,7 @@ test('Performance HUD parses Cobalt version and computes drop ratio + buffer hea
   assert.equal(snap.bufferSeconds, 14.5);
   assert.equal(snap.bufferHealth, 'Healthy');
   assert.equal(snap.cobaltVersion, 'Cobalt 24.lts.3');
-  assert.equal(snap.proxyHealth, 'Proxy OK (:8201)');
+  assert.equal(snap.proxyHealth, 'Proxy OK (:8211)');
 });
 
 test('Ultimate Feed Control filters shopping, AI shelves, blocked channels, keywords, and sorts/searches subscriptions', () => {

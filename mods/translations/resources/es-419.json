@@ -4,14 +4,6 @@
     ],
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "Links de Redes Sociales",
-                "qrCodeScanMessage": "Puedes visitar la página de {{name}} escaneando el código QR a continuación.",
-                "announcements": "Announcements",
-                "group": "Group",
-                "website": "Website",
-                "githubSponsors": "GitHub Sponsors"
-            },
             "adBlock": "Ad Block",
             "sponsorblock": {
                 "title": "Configuraciones de SponsorBlock",
@@ -59,7 +51,7 @@
                     "longPress": "Habilitar Acciones de Pulsación Larga",
                     "shorts": "Habilitar Shorts",
                     "videoPreviews": "Habilitar Vista Previa de Videos",
-                    "ttWelcomeMsg": "Mostrar Mensaje de Bienvenida de TT",
+                    "ttWelcomeMsg": "Mostrar Mensaje de Bienvenida de TizenTubeX",
                     "guestSignInReminder": "Mostrar Recordatorio de Inicio de Sesión de Invitado",
                     "reloadHomeOnStartup": "Recargar Inicio al Iniciar"
                 }
@@ -236,20 +228,8 @@
         },
         "ttSettings": {
             "title": "Configuraciones de TizenTubeX",
-            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "madeByText": "TizenTubeX by REFFIXX",
             "summary": "Abrir Configuraciones de TizenTubeX"
-        },
-        "supportTT": {
-            "title": "Apoyar a TizenTubeX",
-            "subtitle": "❤️ Muestra tu apoyo a TizenTubeX y su desarrollo",
-            "content": {
-                "1": "Si disfrutas de TizenTubeX y quieres apoyar su desarrollo, considera lo siguiente:",
-                "2": "1. Marca el repositorio de GitHub con una estrella para ayudar a aumentar su visibilidad.",
-                "3": "2. Comparte TizenTubeX con otros.",
-                "4": "Si quieres contribuir financieramente, considera donar:",
-                "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (preferiblemente)",
-                "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {

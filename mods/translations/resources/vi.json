@@ -5,14 +5,6 @@
     ],
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "Liên kết mạng xã hội",
-                "qrCodeScanMessage": "Bạn có thể truy cập {{name}} của TizenTubeX bằng cách quét mã QR bên dưới.",
-                "announcements": "Thông báo",
-                "group": "Nhóm",
-                "website": "Trang chủ",
-                "githubSponsors": "Tài trợ ở GitHub"
-            },
             "adBlock": "Chặn quảng cáo",
             "sponsorblock": {
                 "title": "Cài đặt SponsorBlock",
@@ -237,20 +229,8 @@
         },
         "ttSettings": {
             "title": "Cài đặt TizenTubeX",
-            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "madeByText": "TizenTubeX by REFFIXX",
             "summary": "Mở Cài đặt TizenTubeX"
-        },
-        "supportTT": {
-            "title": "Ủng hộ TizenTubeX",
-            "subtitle": "❤️ Thể hiện sự ủng hộ dành cho TizenTubeX và đội ngũ phát triển!",
-            "content": {
-                "1": "Nếu bạn thích sử dụng TizenTubeX và muốn ủng hộ đội ngũ phát triển dự án này, hãy:",
-                "2": "1. Tặng sao (Star) cho dự án ở trên GitHub để giúp dự án phổ biến hơn.",
-                "3": "2. Chia sẻ TizenTubeX với mọi người.",
-                "4": "Nếu bạn muốn quyên góp:",
-                "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (ưu tiên)",
-                "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {

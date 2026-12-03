@@ -4,14 +4,6 @@
     ],
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "Links til Sociale Medier",
-                "qrCodeScanMessage": "Du kan besøge {{name}} siden ved at scanne QR-koden nedenfor.",
-                "announcements": "Announcements",
-                "group": "Group",
-                "website": "Website",
-                "githubSponsors": "GitHub Sponsors"
-            },
             "adBlock": "Reklameblokering",
             "sponsorblock": {
                 "title": "SponsorBlock-indstillinger",
@@ -64,7 +56,7 @@
                     "longPress": "Aktivér handlinger ved langt tryk",
                     "shorts": "Aktivér Shorts",
                     "videoPreviews": "Aktivér Videoforhåndsvisninger",
-                    "ttWelcomeMsg": "Vis TT-velkomstbesked",
+                    "ttWelcomeMsg": "Vis TizenTubeX-velkomstbesked",
                     "guestSignInReminder": "Vis Gæstelogin-påmindelse",
                     "reloadHomeOnStartup": "Genindlæs Hjem ved Opstart"
                 }
@@ -74,7 +66,7 @@
                 "options": {
                     "showLocalSubtitle": "Vis Lokale Undertekster",
                     "showHiddenSubtitles": "Vis Skjulte Undertekster",
-                    "persistCaptionStyle": "Remember Caption Style"
+                    "persistCaptionStyle": "Husk undertekststil"
                 }
             },
             "videoPlayer": {
@@ -88,9 +80,9 @@
                             "previousNextBtns": "Aktivér Forrige- og Næste-knapper",
                             "showSuperThxBtn": "Vis Super Tak-knap",
                             "showSpeedCtrlBtn": "Vis Knap til Hastighedskontrol",
-                            "showAIAskBtn": "Show Ask Button",
-                            "addMPBtn": "Show Mini Player Button",
-                            "swapMPWithPIP": "Swap Mini Player Button with PiP Button"
+                            "showAIAskBtn": "Vis Spørg-knap (AI)",
+                            "addMPBtn": "Vis Mini-afspiller-knap",
+                            "swapMPWithPIP": "Byt Mini-afspiller med Billede-i-billede"
                         }
                     },
                     "preferredVideoQuality": {
@@ -133,7 +125,7 @@
                     "qualityAuto": "Auto",
                     "playbackInfoHud": "Vis Afspilningsinfo-HUD",
                     "returnYouTubeDislike": "Vis Return YouTube Dislike-tæller",
-                    "hideRelatedVideosPlayer": "Hide Related Videos"
+                    "hideRelatedVideosPlayer": "Skjul relaterede videoer"
                 }
             },
             "uiSettings": {
@@ -174,51 +166,51 @@
                         "title": "Startside ved Opstart",
                         "subtitle": "Vælg den standardside, TizenTubeX åbner ved opstart"
                     },
-                    "sortSubscriptionsByAlphabet": "Sort Subscriptions Alphabetically",
+                    "sortSubscriptionsByAlphabet": "Sortér abonnementer alfabetisk",
                     "categories": {
-                        "search": "Search",
-                        "home": "Home",
-                        "sports": "Sports",
-                        "news": "News",
-                        "music": "Music",
+                        "search": "Søg",
+                        "home": "Hjem",
+                        "sports": "Sport",
+                        "news": "Nyheder",
+                        "music": "Musik",
                         "podcasts": "Podcasts",
-                        "moviesAndTv": "Movies & TV",
+                        "moviesAndTv": "Film og TV",
                         "live": "Live",
                         "gaming": "Gaming",
-                        "subscriptions": "Subscriptions",
-                        "library": "Library",
-                        "more": "More",
+                        "subscriptions": "Abonnementer",
+                        "library": "Bibliotek",
+                        "more": "Mere",
                         "shorts": "Shorts",
-                        "searchResults": "Search Results"
+                        "searchResults": "Søgeresultater"
                     },
-                    "disableChannelsOnSidebar": "Disable Channels on Sidebar",
+                    "disableChannelsOnSidebar": "Skjul kanaler i sidebaren",
                     "clock": {
-                        "title": "Clock",
-                        "subtitle": "Display a clock on the screen",
+                        "title": "Ur",
+                        "subtitle": "Vis et ur på skærmen",
                         "options": {
-                            "enableClock": "Enable Clock",
-                            "isClock12HourFormat": "Use 12-Hour Format for Clock",
-                            "clockShowSeconds": "Show Seconds on Clock",
-                            "clockHideWhenVideoPlaying": "Hide Clock While Video is Playing",
+                            "enableClock": "Aktivér ur",
+                            "isClock12HourFormat": "Brug 12-timers format",
+                            "clockShowSeconds": "Vis sekunder på uret",
+                            "clockHideWhenVideoPlaying": "Skjul ur under afspilning",
                             "showVideoEndTime": "Vis sluttidspunkt (Slutter HH:MM)"
                         }
                     },
                     "enableSidebarRefreshButton": "Vis Opdatér-knap i sidebaren",
-                    "disableEnlargingThumbnails": "Disable Enlarged Thumbnails",
-                    "enableShrinkingThumbnails": "Enable Shrinked Thumbnails",
+                    "disableEnlargingThumbnails": "Deaktivér forstørrelse af thumbnails",
+                    "enableShrinkingThumbnails": "Aktivér formindskning af thumbnails",
                     "sortSidebarContents": {
-                        "title": "Sort Sidebar Contents",
-                        "subtitle": "Reorder sidebar contents to your preference",
+                        "title": "Sortér indhold i sidebaren",
+                        "subtitle": "Skift rækkefølgen for elementer i sidebaren",
                         "moveUp": {
-                            "title": "Move Up",
-                            "subtitle": "Move this item up in the sidebar"
+                            "title": "Flyt op",
+                            "subtitle": "Flyt dette element op i sidebaren"
                         },
                         "moveDown": {
-                            "title": "Move Down",
-                            "subtitle": "Move this item down in the sidebar"
+                            "title": "Flyt ned",
+                            "subtitle": "Flyt dette element ned i sidebaren"
                         },
-                        "addToSidebar": "Add Channel to Sidebar",
-                        "removeFromSidebar": "Remove Channel from Sidebar"
+                        "addToSidebar": "Tilføj kanal til sidebar",
+                        "removeFromSidebar": "Fjern kanal fra sidebar"
                     }
                 }
             },
@@ -323,54 +315,42 @@
                     "checkForUpdatesOnStartup": "Søg efter opdateringer ved opstart"
                 },
                 "updateAvailable": {
-                    "title": "Update Available",
-                    "subtitle": "A new version of TizenTubeX is available: {{latestVersion}}, current: {{currentVersion}}"
+                    "title": "Opdatering tilgængelig",
+                    "subtitle": "En ny version af TizenTubeX er tilgængelig: {{latestVersion}}, nuværende: {{currentVersion}}"
                 },
-                "releaseDate": "Release Date: {{date}}",
+                "releaseDate": "Udgivelsesdato: {{date}}",
                 "updateNow": {
-                    "title": "Update Now",
-                    "subtitle": "Click to download the latest version."
+                    "title": "Opdatér nu",
+                    "subtitle": "Klik for at hente den nyeste version."
                 },
                 "remindLater": {
-                    "title": "Remind Me Later",
-                    "subtitle": "Check for updates later."
+                    "title": "Påmind mig senere",
+                    "subtitle": "Tjek for opdateringer senere."
                 },
                 "upToDate": {
-                    "title": "TizenTubeX is up to date",
-                    "subtitle": "You are using the latest version ({{version}}) of TizenTubeX."
+                    "title": "TizenTubeX er opdateret",
+                    "subtitle": "Du bruger den nyeste version ({{version}}) af TizenTubeX."
                 },
                 "checkFailed": {
-                    "title": "TizenTubeX update check failed",
-                    "subtitle": "Could not check for updates."
+                    "title": "Kunne ikke søge efter TizenTubeX-opdatering",
+                    "subtitle": "Kunne ikke forbinde til opdateringsserveren."
                 },
                 "downloading": {
-                    "title": "TizenTubeX Update",
-                    "subtitle": "Downloading update, please wait..."
+                    "title": "TizenTubeX-opdatering",
+                    "subtitle": "Henter opdatering, vent venligst..."
                 }
             },
             "time": {
-                "second": "{{count}} second",
-                "seconds": "{{count}} seconds",
-                "minute": "{{count}} minute",
-                "minutes": "{{count}} minutes"
+                "second": "{{count}} sekund",
+                "seconds": "{{count}} sekunder",
+                "minute": "{{count}} minut",
+                "minutes": "{{count}} minutter"
             }
         },
         "ttSettings": {
             "title": "TizenTubeX-indstillinger",
-            "madeByText": "TizenTubeX af REFFIXX • Baseret på TizenTube af Reis Can",
+            "madeByText": "TizenTubeX af REFFIXX",
             "summary": "Åbn TizenTubeX-indstillinger"
-        },
-        "supportTT": {
-            "title": "Støt TizenTubeX",
-            "subtitle": "❤️ Vis støtte til TizenTubeX og dets udvikling",
-            "content": {
-                "1": "Hvis du nyder at bruge TizenTubeX og gerne vil støtte dets udvikling, kan du overveje følgende:",
-                "2": "1. Giv GitHub-repositoriet en stjerne for at hjælpe med at øge dets synlighed.",
-                "3": "2. Del TizenTubeX med andre.",
-                "4": "Hvis du gerne vil bidrage økonomisk, kan du overveje at donere:",
-                "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (helst)",
-                "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {
@@ -398,33 +378,34 @@
     },
     "player": {
         "playbackSpeed": {
-            "title": "Playback Speed",
-            "button": "Speed Controls",
-            "fixStuttering": "Fix stuttering (1.0001x)"
+            "title": "Afspilningshastighed",
+            "button": "Hastighedskontrol",
+            "fixStuttering": "Ret hakken (1.0001x)"
         },
-        "miniPlayer": "Mini Player",
-        "pictureInPicture": "Picture in Picture",
-        "previous": "Previous",
-        "next": "Next",
-        "withTizenTube": "with TizenTubeX",
+        "miniPlayer": "Mini-afspiller",
+        "pictureInPicture": "Billede-i-billede",
+        "previous": "Forrige",
+        "next": "Næste",
+        "withTizenTube": "med TizenTubeX",
         "share": {
-            "title": "Share",
-            "button": "Share",
-            "qrCodeScanMessage": "Scan the QR code below to share this video."
+            "title": "Del",
+            "button": "Del",
+            "qrCodeScanMessage": "Scan QR-koden nedenfor for at dele denne video."
         },
-        "screenOff": "Turn off screen",
+        "screenOff": "Sluk skærm",
         "chapters": {
-            "title": "Chapters",
-            "enterNudge": "To view chapters, press the up arrow button",
-            "navNudge": "Navigate between chapters",
-            "navNudgeA11y": "Press the left or right arrow button to navigate between chapters"
+            "title": "Kapitler",
+            "enterNudge": "Tryk op for at se kapitler",
+            "navNudge": "Navigér mellem kapitler",
+            "navNudgeA11y": "Tryk venstre eller højre for at skifte kapitel"
         },
         "queue": {
-            "title": "Queued Videos",
-            "clear": "Clear Queue"
+            "title": "Afspilningskø",
+            "clear": "Ryd kø",
+            "add": "Føj til kø"
         },
         "subtitles": {
-            "otherLanguages": "Other Languages"
+            "otherLanguages": "Tizen-sprog"
         }
     },
     "toasts": {

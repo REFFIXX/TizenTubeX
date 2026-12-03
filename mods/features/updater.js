@@ -1,10 +1,10 @@
-// TizenTube Cobalt Update Checker
+// TizenTubeX Cobalt Update Checker
 
 import { buttonItem, showModal, showToast, overlayPanelItemListRenderer, scrollPaneRenderer, overlayMessageRenderer } from '../ui/ytUI.js';
 import { configRead } from '../config.js';
 import { t } from 'i18next';
 
-// If TizenTube is not running on Cobalt, do nothing
+// If TizenTubeX is not running on Cobalt, do nothing
 // Add a timeout since reloading the home page while the updater pop up is shown causes the pop up to instantly disappear.
 const updateTimer = setTimeout(() => {
     if (window.h5vcc && window.h5vcc.tizentube && configRead('enableUpdater')) {
@@ -106,7 +106,7 @@ function checkForUpdates(showNoUpdateToast) {
                     false
                 )
             } else {
-                console.info('You are using the latest version of TizenTube.');
+                console.info('You are using the latest version of TizenTubeX.');
                 if (showNoUpdateToast) {
                     showToast(t('settings.options.updater.upToDate.title'), t('settings.options.updater.upToDate.subtitle', { version: currentAppVersion }), null);
                 }

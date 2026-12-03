@@ -4,14 +4,6 @@
     ],
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "社交媒体链接",
-                "qrCodeScanMessage": "您可以扫描下方二维码访问 {{name}} 页面。",
-                "announcements": "公告",
-                "group": "群组",
-                "website": "网站",
-                "githubSponsors": "GitHub Sponsors"
-            },
             "adBlock": "广告拦截",
             "sponsorblock": {
                 "title": "SponsorBlock 设置",
@@ -236,20 +228,8 @@
         },
         "ttSettings": {
             "title": "TizenTubeX 设置",
-            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "madeByText": "TizenTubeX by REFFIXX",
             "summary": "打开 TizenTubeX 设置"
-        },
-        "supportTT": {
-            "title": "支持 TizenTubeX",
-            "subtitle": "❤️ 支持 TizenTubeX 及其开发",
-            "content": {
-                "1": "如果您喜欢使用 TizenTubeX 并希望支持其开发，可以考虑以下方式：",
-                "2": "1. 为 GitHub 仓库点亮星标，帮助更多人发现它。",
-                "3": "2. 将 TizenTubeX 分享给其他人。",
-                "4": "如果您愿意提供资金支持，可以考虑捐赠：",
-                "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd （首选）",
-                "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {
