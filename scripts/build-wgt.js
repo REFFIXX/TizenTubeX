@@ -183,6 +183,15 @@ function main() {
         const sizeMb = (fs.statSync(outWgt).size / (1024 * 1024)).toFixed(2);
         console.log(`\nPackaged ${count} files -> ${outWgt} (${sizeMb} MB)`);
 
+        const pkgVersion = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')).version || '';
+        const aliasArg = process.argv.find(a => a.startsWith('--alias='));
+        const aliasName = aliasArg
+            ? aliasArg.slice('--alias='.length)
+            : (pkgVersion.includes('-') ? 'latestbeta.wgt' : 'latest.wgt');
+        const outAlias = path.join(releaseDir, aliasName);
+        fs.copyFileSync(outWgt, outAlias);
+        console.log(`Aliased ${path.basename(outWgt)} -> ${outAlias} (${sizeMb} MB)`);
+
         const outStarterWgt = path.join(releaseDir, 'TizenTubeXStarter.wgt');
         const starterCount = createZipArchive(starterDir, outStarterWgt);
         const starterSizeMb = (fs.statSync(outStarterWgt).size / (1024 * 1024)).toFixed(2);
