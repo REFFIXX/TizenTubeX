@@ -2,7 +2,7 @@
 
 TizenTubeX supports Samsung TVs running **Tizen 3.0 (2017) through Tizen 10.0**, with dedicated fixes for **Tizen 6.0+ Cobalt** models such as the **Samsung QN90A (`QE65QN90AATXXC`)**.
 
-TizenTubeX installs **side-by-side** with stock TizenTube (`ttx9K4m2P7.TizenTubeX`) and runs in its own isolated Cobalt slot (`com.samsung.tv.cobalt-app-test`).
+TizenTubeX installs **side-by-side** with stock TizenTube (`ttx2K8m4R9.TizenTubeX`), self-starts and verifies its local proxy on launch, and opens YouTube in its own isolated Cobalt slot (`com.samsung.tv.cobalt-app-test`).
 
 ---
 

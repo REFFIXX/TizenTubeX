@@ -1,18 +1,17 @@
 <!DOCTYPE html>
-
+<html>
 <head>
+    <meta charset="utf-8" />
     <style>
         @keyframes indeterminate-bar {
             0% {
                 left: 0%;
                 width: 0;
             }
-
             50% {
                 left: 0%;
                 width: 100%;
             }
-
             100% {
                 left: 100%;
                 width: 0;
@@ -21,9 +20,9 @@
 
         .progress-container {
             position: relative;
-            width: 340px;
+            width: 360px;
             height: 5px;
-            margin-top: 32px;
+            margin-top: 28px;
             background-color: #2D2A2E;
             border-radius: 999px;
             overflow: hidden;
@@ -55,126 +54,327 @@
 
         .brand-subtitle {
             color: #939293;
-            font-size: 20px;
-            letter-spacing: 2px;
+            font-size: 22px;
+            letter-spacing: 1.5px;
             text-transform: uppercase;
             font-family: Roboto, Arial, Helvetica, sans-serif;
             margin-top: 12px;
+            text-align: center;
+        }
+
+        .brand-detail {
+            color: #C1C0C0;
+            font-size: 20px;
+            line-height: 1.5;
+            font-family: Roboto, Arial, Helvetica, sans-serif;
+            margin-top: 18px;
+            text-align: center;
+            max-width: 1200px;
+            white-space: pre-line;
         }
     </style>
     <script>
         "use strict";
-        tizen.tvinputdevice.registerKey("ColorF0Red");
-        tizen.tvinputdevice.registerKey("ColorF1Green");
-        tizen.tvinputdevice.registerKey("ColorF2Yellow");
-        tizen.tvinputdevice.registerKey("ColorF3Blue");
 
-        const keys = [
-            "MediaPlayPause",
-            "MediaPlay",
-            "MediaPause",
-            "MediaStop",
-            "MediaFastForward",
-            "MediaRewind",
-            "MediaTrackNext",
-            "MediaTrackPrevious"
-        ];
+        try {
+            tizen.tvinputdevice.registerKey("ColorF0Red");
+            tizen.tvinputdevice.registerKey("ColorF1Green");
+            tizen.tvinputdevice.registerKey("ColorF2Yellow");
+            tizen.tvinputdevice.registerKey("ColorF3Blue");
 
-        for (let i = 0; i < keys.length; i++) {
-            tizen.tvinputdevice.registerKey(keys[i]);
+            var keys = [
+                "MediaPlayPause",
+                "MediaPlay",
+                "MediaPause",
+                "MediaStop",
+                "MediaFastForward",
+                "MediaRewind",
+                "MediaTrackNext",
+                "MediaTrackPrevious"
+            ];
+            for (var i = 0; i < keys.length; i++) {
+                tizen.tvinputdevice.registerKey(keys[i]);
+            }
+        } catch (_) {}
+
+        var COBALT_PRIMARY_TARGET = "com.samsung.tv.cobalt-app-test";
+        var COBALT_FALLBACK_TARGET = "com.samsung.tv.cobalt-yt";
+        var SERVICE_HEALTH_URL = "http://127.0.0.1:8200/__tizentubex__/health";
+        var MAX_WAIT_MS = 25000;
+
+        var canRetry = false;
+        var canTryFallbackTarget = false;
+        var activeWrtService = null;
+        var reachedProxyHost = "127.0.0.2";
+        var launching = false;
+        var currentApp = null;
+
+        try {
+            currentApp = tizen.application.getCurrentApplication();
+        } catch (_) {}
+
+        var pkgId = currentApp ? currentApp.appInfo.packageId : "ttx2K8m4R9";
+        var serviceId = pkgId + ".StandaloneService";
+
+        function setUi(subtitle, detail, isError) {
+            var bar = document.querySelector(".progress-container");
+            var subEl = document.getElementById("splash-status");
+            var detailEl = document.getElementById("splash-detail");
+            if (bar) bar.style.display = isError ? "none" : "block";
+            if (subEl) {
+                subEl.style.color = isError ? "#FF6188" : "#939293";
+                subEl.textContent = subtitle;
+            }
+            if (detailEl) {
+                detailEl.style.color = isError ? "#FCFCFA" : "#C1C0C0";
+                detailEl.textContent = detail || "";
+            }
         }
 
-        const pkgId = tizen.application.getCurrentApplication().appInfo.packageId;
-
-        const serviceId = pkgId + ".StandaloneService";
-        let pollAttempts = 0;
-        const MAX_POLL_ATTEMPTS = 50;
-        let canRetry = false;
-
-        function showError(msg) {
+        function showDiagnostic(subtitle, detail, allowFallbackSlot) {
+            launching = false;
             canRetry = true;
-            const bar = document.querySelector(".progress-container");
-            const status = document.getElementById("splash-status");
-            if (bar) bar.style.display = "none";
-            if (status) {
-                status.style.color = "#FF6188";
-                status.textContent = msg + " — Press OK / Enter to Retry or Back to Exit";
+            canTryFallbackTarget = Boolean(allowFallbackSlot);
+            var hint = "Press OK / Enter to Retry  •  Press Back to Exit";
+            if (canTryFallbackTarget) {
+                hint += "\nPress Yellow to launch via alternate Cobalt slot (cobalt-yt)";
+            }
+            setUi(subtitle, (detail ? detail + "\n\n" : "") + hint, true);
+        }
+
+        function xhrGetJson(url, timeoutMs, cb) {
+            var xhr = new XMLHttpRequest();
+            var done = false;
+            function finish(err, data) {
+                if (done) return;
+                done = true;
+                cb(err, data);
+            }
+            xhr.open("GET", url, true);
+            xhr.timeout = timeoutMs;
+            xhr.onload = function () {
+                if (xhr.status >= 200 && xhr.status < 300) {
+                    try {
+                        finish(null, JSON.parse(xhr.responseText));
+                    } catch (e) {
+                        finish(null, xhr.responseText);
+                    }
+                } else {
+                    finish(new Error("HTTP " + xhr.status));
+                }
+            };
+            xhr.onerror = xhr.ontimeout = function () {
+                finish(new Error("Connection failed"));
+            };
+            try {
+                xhr.send();
+            } catch (e) {
+                finish(e);
             }
         }
 
-        function useInjectorOrProxy() {
-            canRetry = false;
-            const bar = document.querySelector(".progress-container");
-            const status = document.getElementById("splash-status");
-            if (bar) bar.style.display = "block";
-            if (status) {
-                status.style.color = "#939293";
-                status.textContent = "Monokai Edition";
-            }
-            const data = tizen.application.getCurrentApplication().getRequestedAppControl().appControl.data;
-            let args;
+        function getRequestedArgs() {
             try {
-                const parsedData = JSON.parse(data[0].value[0]);
-                args = parsedData.args;
-            } catch (e) {
-                // Do nothing.
-            }
-            fetch('http://localhost:8200/tizentubex/getState')
-                .then(r => r.json())
-                .then(res => {
-                    if (res.canConnectToDaemon && !res.isConnecting) {
-                        fetch(`http://localhost:8200/tizentubex/debugger${args ? `?${args}` : ''}`);
-                        tizen.application.getCurrentApplication().exit();
-                    } else if (!res.canConnectToDaemon) {
-                        location.href = `http://localhost:8200/tv?additionalDataUrl=http%3A%2F%2Flocalhost%3A8195%2Fdial%2Fapps%2FYouTube${args ? `&${args}` : ''}`;
+                var data = currentApp.getRequestedAppControl().appControl.data;
+                if (data && data[0] && data[0].value && data[0].value[0]) {
+                    var parsed = JSON.parse(data[0].value[0]);
+                    if (parsed && parsed.args) return parsed.args;
+                }
+            } catch (_) {}
+            return "";
+        }
+
+        function launchNativeCobalt(targetId, proxyHost) {
+            if (launching) return;
+            launching = true;
+            var host = proxyHost || reachedProxyHost || "127.0.0.2";
+            setUi("Starting TizenTubeX…", "Proxy verified on " + host + ":8201 • Opening " + targetId, false);
+
+            var flags = " --base_url=https://www.youtube.com/tv --proxy=http://" + host + ":8201 --content=/home/owner/share/tizentubex-content --dial_name=TizenTubeX --use_eden";
+            try {
+                var controlData = [new tizen.ApplicationControlData("USERDATA", [flags])];
+                var control = new tizen.ApplicationControl(
+                    "http://tizen.org/appcontrol/operation/default",
+                    null,
+                    null,
+                    null,
+                    controlData,
+                    "SINGLE"
+                );
+                tizen.application.launchAppControl(
+                    control,
+                    targetId,
+                    function () {
+                        setTimeout(function () {
+                            try {
+                                if (currentApp) currentApp.exit();
+                            } catch (_) {}
+                        }, 1000);
+                    },
+                    function (err) {
+                        var errText = err ? ((err.name || "Error") + ": " + (err.message || "launch rejected")) : "Unknown error";
+                        showDiagnostic(
+                            "Could not start " + targetId,
+                            errText,
+                            targetId === COBALT_PRIMARY_TARGET
+                        );
                     }
-                }).catch(() => {
-                    pollAttempts++;
-                    if (pollAttempts >= MAX_POLL_ATTEMPTS) {
-                        showError("TizenTubeX service not responding on :8200");
+                );
+            } catch (err) {
+                showDiagnostic(
+                    "Cobalt launch exception",
+                    (err && err.message) ? err.message : String(err),
+                    targetId === COBALT_PRIMARY_TARGET
+                );
+            }
+        }
+
+        function verifyProxyPingAndLaunch(startedAt) {
+            xhrGetJson("http://127.0.0.2:8201/__tizentubex__/ping", 1500, function (err) {
+                if (!err) {
+                    reachedProxyHost = "127.0.0.2";
+                    launchNativeCobalt(COBALT_PRIMARY_TARGET, reachedProxyHost);
+                    return;
+                }
+                xhrGetJson("http://127.0.0.1:8201/__tizentubex__/ping", 1500, function (errLocal) {
+                    if (!errLocal) {
+                        reachedProxyHost = "127.0.0.1";
+                        launchNativeCobalt(COBALT_PRIMARY_TARGET, reachedProxyHost);
                         return;
                     }
-                    setTimeout(useInjectorOrProxy, 300);
+                    if (Date.now() - startedAt > MAX_WAIT_MS) {
+                        showDiagnostic(
+                            "Proxy listener not reachable on :8201",
+                            "StandaloneService started, but :8201 did not answer /__tizentubex__/ping.\nTizenTubeX will not fall back to stock YouTube with ads.",
+                            false
+                        );
+                        return;
+                    }
+                    setTimeout(function () {
+                        verifyProxyPingAndLaunch(startedAt);
+                    }, 300);
                 });
+            });
         }
 
-        function startBoot() {
-            pollAttempts = 0;
-            tizen.application.launchAppControl(
-                new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/service"),
-                serviceId,
-                function () {
-                    useInjectorOrProxy();
-                },
-                function (e) {
-                    showError("Launch Service failed: " + (e && e.message ? e.message : "unknown error"));
+        function fallbackLegacyWebView() {
+            var args = getRequestedArgs();
+            xhrGetJson("http://localhost:8200/tizentubex/getState", 2000, function (err, res) {
+                if (!err && res && res.canConnectToDaemon && !res.isConnecting) {
+                    xhrGetJson("http://localhost:8200/tizentubex/debugger" + (args ? ("?" + args) : ""), 2000, function () {});
+                    try { if (currentApp) currentApp.exit(); } catch (_) {}
+                } else if (!err && res && !res.canConnectToDaemon) {
+                    location.href = "http://localhost:8200/tv?additionalDataUrl=http%3A%2F%2Flocalhost%3A8195%2Fdial%2Fapps%2FYouTube" + (args ? ("&" + args) : "");
+                } else {
+                    showDiagnostic(
+                        "Legacy WebView mode unavailable",
+                        "Could not read /tizentubex/getState from StandaloneService on :8200.",
+                        false
+                    );
                 }
-            );
+            });
+        }
+
+        function pollServiceHealth(startedAt) {
+            if (launching) return;
+            xhrGetJson(SERVICE_HEALTH_URL, 1500, function (err, health) {
+                if (!err && health && typeof health === "object") {
+                    if (health.error) {
+                        showDiagnostic("TizenTubeX service startup error", health.error, false);
+                        return;
+                    }
+                    if (health.cobaltSetupOk && health.proxyReady) {
+                        setUi("Verifying ad-block proxy…", "Checking local proxy on :8201", false);
+                        verifyProxyPingAndLaunch(startedAt);
+                        return;
+                    }
+                    if (health.service === "ok" && !health.cobaltSetupOk && (Date.now() - startedAt > 2500)) {
+                        fallbackLegacyWebView();
+                        return;
+                    }
+                }
+
+                if (Date.now() - startedAt > MAX_WAIT_MS) {
+                    showDiagnostic(
+                        "StandaloneService not responding on :8200",
+                        "The background proxy service did not answer within " + Math.round(MAX_WAIT_MS / 1000) + "s.\nTizenTubeX will not fall back to stock YouTube with ads.",
+                        false
+                    );
+                    return;
+                }
+
+                setTimeout(function () {
+                    pollServiceHealth(startedAt);
+                }, 250);
+            });
+        }
+
+        function startServiceAndBoot() {
+            launching = false;
+            canRetry = false;
+            canTryFallbackTarget = false;
+            var startedAt = Date.now();
+            setUi("Starting TizenTubeX Service…", "Waking local proxy & verifying certificates", false);
+
+            var beganPolling = false;
+            function beginHealthPoll() {
+                if (beganPolling) return;
+                beganPolling = true;
+                pollServiceHealth(startedAt);
+            }
+
+            try {
+                if (typeof require === "function") {
+                    var wrt = require("wrt:service");
+                    if (wrt && typeof wrt.Service === "function") {
+                        activeWrtService = new wrt.Service(serviceId);
+                        activeWrtService.start(beginHealthPoll, beginHealthPoll);
+                        return;
+                    }
+                }
+            } catch (_) {}
+
+            try {
+                tizen.application.launchAppControl(
+                    new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/service"),
+                    serviceId,
+                    beginHealthPoll,
+                    function () {
+                        // Already-running service can reject redundant launchAppControl; health poll decides.
+                        beginHealthPoll();
+                    }
+                );
+            } catch (e) {
+                beginHealthPoll();
+            }
         }
 
         document.addEventListener("keydown", function (e) {
             if (e.keyCode === 13 && canRetry) {
-                startBoot();
+                startServiceAndBoot();
+            } else if (e.keyCode === 405 && canTryFallbackTarget) {
+                launchNativeCobalt(COBALT_FALLBACK_TARGET, reachedProxyHost);
             } else if (e.keyCode === 10009 || e.keyCode === 27) {
-                try { tizen.application.getCurrentApplication().exit(); } catch (_) {}
+                try {
+                    if (currentApp) currentApp.exit();
+                } catch (_) {}
             }
         });
 
         if (document.readyState === "loading") {
-            window.addEventListener("DOMContentLoaded", startBoot);
+            window.addEventListener("DOMContentLoaded", startServiceAndBoot);
         } else {
-            startBoot();
+            startServiceAndBoot();
         }
     </script>
 </head>
 
-<body
-    style="background-color: #221F22; display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; margin: 0;">
+<body style="background-color: #221F22; display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; margin: 0;">
     <h1 class="brand-title">TizenTube<span class="brand-accent">X</span></h1>
     <div id="splash-status" class="brand-subtitle">Monokai Edition</div>
     <div class="progress-container">
         <div class="progress-bar"></div>
     </div>
+    <div id="splash-detail" class="brand-detail"></div>
 </body>
-
 </html>

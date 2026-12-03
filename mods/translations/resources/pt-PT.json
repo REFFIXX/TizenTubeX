@@ -145,7 +145,7 @@
                     },
                     "launchToOnStartup": {
                         "title": "Abrir ao iniciar",
-                        "subtitle": "Escolhe a página padrão que o TizenTube abre ao iniciar"
+                        "subtitle": "Escolhe a página padrão que o TizenTubeX abre ao iniciar"
                     },
                     "sortSubscriptionsByAlphabet": "Sort Subscriptions Alphabetically",
                     "categories": {
@@ -194,8 +194,8 @@
                 }
             },
             "updater": {
-                "title": "Atualizador do TizenTube Cobalt",
-                "menuSubtitle": "Gerir atualizações do TizenTube Cobalt",
+                "title": "Atualizador do TizenTubeX",
+                "menuSubtitle": "Gerir atualizações do TizenTubeX",
                 "versionSubtitle": "Versão atual: {{version}}",
                 "options": {
                     "checkForUpdates": "Verificar atualizações",
@@ -203,7 +203,7 @@
                 },
                 "updateAvailable": {
                     "title": "Update Available",
-                    "subtitle": "A new version of TizenTube Cobalt is available: {{latestVersion}}, current: {{currentVersion}}"
+                    "subtitle": "A new version of TizenTubeX is available: {{latestVersion}}, current: {{currentVersion}}"
                 },
                 "releaseDate": "Release Date: {{date}}",
                 "updateNow": {
@@ -215,15 +215,15 @@
                     "subtitle": "Check for updates later."
                 },
                 "upToDate": {
-                    "title": "TizenTube is up to date",
-                    "subtitle": "You are using the latest version ({{version}}) of TizenTube Cobalt."
+                    "title": "TizenTubeX is up to date",
+                    "subtitle": "You are using the latest version ({{version}}) of TizenTubeX."
                 },
                 "checkFailed": {
-                    "title": "TizenTube update check failed",
+                    "title": "TizenTubeX update check failed",
                     "subtitle": "Could not check for updates."
                 },
                 "downloading": {
-                    "title": "TizenTube Update",
+                    "title": "TizenTubeX Update",
                     "subtitle": "Downloading update, please wait..."
                 }
             },
@@ -235,17 +235,17 @@
             }
         },
         "ttSettings": {
-            "title": "Definições do TizenTube",
-            "madeByText": "Feito por Reis Can (reisxd) com ❤️",
-            "summary": "Abrir definições do TizenTube"
+            "title": "Definições do TizenTubeX",
+            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "summary": "Abrir definições do TizenTubeX"
         },
         "supportTT": {
-            "title": "Apoiar o TizenTube",
-            "subtitle": "❤️ Demonstra apoio ao TizenTube e ao seu desenvolvimento",
+            "title": "Apoiar o TizenTubeX",
+            "subtitle": "❤️ Demonstra apoio ao TizenTubeX e ao seu desenvolvimento",
             "content": {
-                "1": "Se gostas de usar o TizenTube e queres apoiar o seu desenvolvimento, considera o seguinte:",
+                "1": "Se gostas de usar o TizenTubeX e queres apoiar o seu desenvolvimento, considera o seguinte:",
                 "2": "1. Dá uma estrela ao repositório no GitHub para ajudar a aumentar a sua visibilidade.",
-                "3": "2. Partilha o TizenTube com outras pessoas.",
+                "3": "2. Partilha o TizenTubeX com outras pessoas.",
                 "4": "Se quiseres contribuir financeiramente, considera fazer uma doação:",
                 "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (preferencialmente)",
                 "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
@@ -253,8 +253,8 @@
         }
     },
     "welcomeMsg": {
-        "title": "Bem-vindo ao TizenTube",
-        "subtitle": "Navega até às definições e clica em 'Definições do TizenTube'."
+        "title": "Bem-vindo ao TizenTubeX",
+        "subtitle": "Navega até às definições e clica em 'Definições do TizenTubeX'."
     },
     "sponsorblock": {
         "segments": {
@@ -285,7 +285,7 @@
         "pictureInPicture": "Picture in Picture",
         "previous": "Previous",
         "next": "Next",
-        "withTizenTube": "with TizenTube",
+        "withTizenTube": "with TizenTubeX",
         "share": {
             "title": "Share",
             "button": "Share",

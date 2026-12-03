@@ -135,6 +135,12 @@ app.post('/__tizentubex__/backup', (req, res) => {
     });
 });
 
+app.get('/__tizentubex__/health', (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(serviceHealth);
+});
+
 app.get(['/tizentubex/getState', '/tizentube/getState'], (req, res) => {
     injector.canConnectToDaemon().then(r => {
         res.json(r);
@@ -320,19 +326,55 @@ app.all('*', (req, res) => {
         });
 });
 
+const serviceHealth = {
+    service: 'ok',
+    cobaltSetupOk: false,
+    proxyReady: false,
+    proxyHost: null,
+    proxyPort: 8201,
+    error: null,
+    nodeVersion: process.version
+};
+
 app.listen(PORT, '127.0.0.1');
 
-if (cobaltSetup()) {
-    startServer();
-} else {
-    // Start the DIAL server
-    global.isTizenTube = true;
-    const bundledDialPath = path.join(__dirname, 'dial-service.js');
-    if (fs.existsSync(bundledDialPath)) {
-        require(bundledDialPath);
+try {
+    if (cobaltSetup()) {
+        serviceHealth.cobaltSetupOk = true;
+        const proxyServer = startServer();
+        if (proxyServer && (proxyServer.listening || proxyServer.isListening)) {
+            serviceHealth.proxyReady = true;
+            const addr = proxyServer.address && proxyServer.address();
+            serviceHealth.proxyHost = addr && addr.address ? addr.address : '127.0.0.2';
+        }
+        if (proxyServer && typeof proxyServer.on === 'function') {
+            proxyServer.on('listening', () => {
+                serviceHealth.proxyReady = true;
+                try {
+                    const addr = proxyServer.address && proxyServer.address();
+                    serviceHealth.proxyHost = addr && addr.address ? addr.address : '127.0.0.2';
+                } catch (_) {
+                    serviceHealth.proxyHost = '127.0.0.2';
+                }
+            });
+            proxyServer.on('error', (err) => {
+                if (proxyServer.lastError || (err && err.code !== 'EADDRNOTAVAIL')) {
+                    serviceHealth.error = proxyServer.lastError || (err && err.message) || String(err);
+                }
+            });
+        }
     } else {
-        require(path.join(__dirname, '../../../dist/service.js'));
+        // Start the DIAL server for non-Cobalt Tizen devices
+        global.isTizenTube = true;
+        const bundledDialPath = path.join(__dirname, 'dial-service.js');
+        if (fs.existsSync(bundledDialPath)) {
+            require(bundledDialPath);
+        } else {
+            require(path.join(__dirname, '../../../dist/service.js'));
+        }
     }
+} catch (err) {
+    serviceHealth.error = err && err.message ? err.message : String(err);
 }
 
 // To avoid issues on newer versions of Tizen.

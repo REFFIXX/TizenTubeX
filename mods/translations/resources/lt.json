@@ -59,7 +59,7 @@
                     "longPress": "Įjungti ilgo paspaudimo veiksmus",
                     "shorts": "Įjungti trumpuosius vaizdo įrašus („Shorts“)",
                     "videoPreviews": "Įjungti vaizdo įrašų peržiūras",
-                    "ttWelcomeMsg": "Rodyti „TizenTube“ pasisveikinimą",
+                    "ttWelcomeMsg": "Rodyti „TizenTubeX“ pasisveikinimą",
                     "guestSignInReminder": "Rodyti svečio prisijungimo priminimą",
                     "reloadHomeOnStartup": "Atnaujinti pagrindinį puslapį paleidžiant"
                 }
@@ -145,7 +145,7 @@
                     },
                     "launchToOnStartup": {
                         "title": "Pradinis puslapis paleidžiant",
-                        "subtitle": "Pasirinkite numatytąjį puslapį, kurį „TizenTube“ atidarys paleidimo metu"
+                        "subtitle": "Pasirinkite numatytąjį puslapį, kurį „TizenTubeX“ atidarys paleidimo metu"
                     },
                     "sortSubscriptionsByAlphabet": "Rūšiuoti prenumeratas abėcėlės tvarka",
                     "categories": {
@@ -194,8 +194,8 @@
                 }
             },
             "updater": {
-                "title": "„TizenTube Cobalt“ naujinimo įrankis",
-                "menuSubtitle": "Valdykite „TizenTube Cobalt“ naujinimus",
+                "title": "„TizenTubeX“ naujinimo įrankis",
+                "menuSubtitle": "Valdykite „TizenTubeX“ naujinimus",
                 "versionSubtitle": "Dabartinė versija: {{version}}",
                 "options": {
                     "checkForUpdates": "Tikrinti ar yra naujinimų",
@@ -203,7 +203,7 @@
                 },
                 "updateAvailable": {
                     "title": "Update Available",
-                    "subtitle": "A new version of TizenTube Cobalt is available: {{latestVersion}}, current: {{currentVersion}}"
+                    "subtitle": "A new version of TizenTubeX is available: {{latestVersion}}, current: {{currentVersion}}"
                 },
                 "releaseDate": "Release Date: {{date}}",
                 "updateNow": {
@@ -215,15 +215,15 @@
                     "subtitle": "Check for updates later."
                 },
                 "upToDate": {
-                    "title": "TizenTube is up to date",
-                    "subtitle": "You are using the latest version ({{version}}) of TizenTube Cobalt."
+                    "title": "TizenTubeX is up to date",
+                    "subtitle": "You are using the latest version ({{version}}) of TizenTubeX."
                 },
                 "checkFailed": {
-                    "title": "TizenTube update check failed",
+                    "title": "TizenTubeX update check failed",
                     "subtitle": "Could not check for updates."
                 },
                 "downloading": {
-                    "title": "TizenTube Update",
+                    "title": "TizenTubeX Update",
                     "subtitle": "Downloading update, please wait..."
                 }
             },
@@ -235,17 +235,17 @@
             }
         },
         "ttSettings": {
-            "title": "„TizenTube“ nustatymai",
-            "madeByText": "Sukūrta Reis Can (reisxd) su ❤️",
-            "summary": "Atidaryti „TizenTube“ nustatymus"
+            "title": "„TizenTubeX“ nustatymai",
+            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "summary": "Atidaryti „TizenTubeX“ nustatymus"
         },
         "supportTT": {
-            "title": "Paremkite „TizenTube“",
-            "subtitle": "❤️ Parodykite paramą „TizenTube“ ir jo vystymui",
+            "title": "Paremkite „TizenTubeX“",
+            "subtitle": "❤️ Parodykite paramą „TizenTubeX“ ir jo vystymui",
             "content": {
-                "1": "Jei jums patinka naudotis „TizenTube“ ir norėtumėte paremti projekto vystymą, apsvarstykite šias galimybes:",
+                "1": "Jei jums patinka naudotis „TizenTubeX“ ir norėtumėte paremti projekto vystymą, apsvarstykite šias galimybes:",
                 "2": "1. Pažymėkite „GitHub“ saugyklą žvaigždute, kad padidintumėte jos matomumą.",
-                "3": "2. Pasidalinkite „TizenTube“ su kitais.",
+                "3": "2. Pasidalinkite „TizenTubeX“ su kitais.",
                 "4": "Jei norite prisidėti finansiškai, apsvarstykite galimybę paaukoti:",
                 "5": "- „Buy Me A Coffee“: https://www.buymeacoffee.com/reisxd (pageidautina)",
                 "6": "- „GitHub Sponsors“: https://github.com/sponsors/reisxd"
@@ -253,8 +253,8 @@
         }
     },
     "welcomeMsg": {
-        "title": "Sveiki! Čia – „TizenTube“",
-        "subtitle": "Eikite į nustatymus ir pasirinkite „„TizenTube“ nustatymai“, jei norite juos keisti."
+        "title": "Sveiki! Čia – „TizenTubeX“",
+        "subtitle": "Eikite į nustatymus ir pasirinkite „„TizenTubeX“ nustatymai“, jei norite juos keisti."
     },
     "sponsorblock": {
         "segments": {
@@ -285,7 +285,7 @@
         "pictureInPicture": "Picture in Picture",
         "previous": "Previous",
         "next": "Next",
-        "withTizenTube": "with TizenTube",
+        "withTizenTube": "with TizenTubeX",
         "share": {
             "title": "Share",
             "button": "Share",

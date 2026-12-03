@@ -145,7 +145,7 @@
                     },
                     "launchToOnStartup": {
                         "title": "Открыть при запуске",
-                        "subtitle": "Выберите страницу, которая будет открываться при запуске TizenTube"
+                        "subtitle": "Выберите страницу, которая будет открываться при запуске TizenTubeX"
                     },
                     "sortSubscriptionsByAlphabet": "Сортировать подписки по алфавиту",
                     "disableChannelsOnSidebar": "Отключить каналы в боковой панели",
@@ -194,8 +194,8 @@
                 }
             },
             "updater": {
-                "title": "Обновление TizenTube Cobalt",
-                "menuSubtitle": "Управление обновлениями TizenTube Cobalt",
+                "title": "Обновление TizenTubeX",
+                "menuSubtitle": "Управление обновлениями TizenTubeX",
                 "versionSubtitle": "Текущая версия: {{version}}",
                 "options": {
                     "checkForUpdates": "Проверить обновления",
@@ -203,7 +203,7 @@
                 },
                 "updateAvailable": {
                     "title": "Доступно обновление",
-                    "subtitle": "Доступна новая версия TizenTube Cobalt: {{latestVersion}}, текущая: {{currentVersion}}"
+                    "subtitle": "Доступна новая версия TizenTubeX: {{latestVersion}}, текущая: {{currentVersion}}"
                 },
                 "releaseDate": "Дата выпуска: {{date}}",
                 "updateNow": {
@@ -215,15 +215,15 @@
                     "subtitle": "Проверить обновления позже."
                 },
                 "upToDate": {
-                    "title": "TizenTube обновлён до последней версии",
-                    "subtitle": "Вы используете последнюю версию TizenTube Cobalt. ({{version}})"
+                    "title": "TizenTubeX обновлён до последней версии",
+                    "subtitle": "Вы используете последнюю версию TizenTubeX. ({{version}})"
                 },
                 "checkFailed": {
-                    "title": "Не удалось проверить обновления TizenTube",
+                    "title": "Не удалось проверить обновления TizenTubeX",
                     "subtitle": "Не удалось проверить наличие обновлений."
                 },
                 "downloading": {
-                    "title": "Обновление TizenTube",
+                    "title": "Обновление TizenTubeX",
                     "subtitle": "Загрузка обновления, пожалуйста, подождите..."
                 }
             },
@@ -235,17 +235,17 @@
             }
         },
         "ttSettings": {
-            "title": "Настройки TizenTube",
-            "madeByText": "By Reis Can, перевод BlackFlux (reisxd) ❤️",
-            "summary": "Открыть настройки TizenTube"
+            "title": "Настройки TizenTubeX",
+            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "summary": "Открыть настройки TizenTubeX"
         },
         "supportTT": {
-            "title": "Поддержать TizenTube",
-            "subtitle": "❤️ Поддержите TizenTube и его разработку",
+            "title": "Поддержать TizenTubeX",
+            "subtitle": "❤️ Поддержите TizenTubeX и его разработку",
             "content": {
-                "1": "Если вам нравится использовать TizenTube и вы хотите поддержать его развитие, рассмотрите следующие варианты:",
+                "1": "Если вам нравится использовать TizenTubeX и вы хотите поддержать его развитие, рассмотрите следующие варианты:",
                 "2": "1. Поставьте звезду репозиторию на GitHub, чтобы повысить его видимость.",
-                "3": "2. Поделитесь TizenTube с другими.",
+                "3": "2. Поделитесь TizenTubeX с другими.",
                 "4": "Если вы хотите поддержать проект финансово, рассмотрите возможность пожертвования:",
                 "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (предпочтительно)",
                 "6": "- Спонсоры GitHub: https://github.com/sponsors/reisxd"
@@ -253,8 +253,8 @@
         }
     },
     "welcomeMsg": {
-        "title": "Добро пожаловать в TizenTube",
-        "subtitle": "Перейдите в настройки и нажмите «Настройки TizenTube»."
+        "title": "Добро пожаловать в TizenTubeX",
+        "subtitle": "Перейдите в настройки и нажмите «Настройки TizenTubeX»."
     },
     "sponsorblock": {
         "segments": {
@@ -285,7 +285,7 @@
         "pictureInPicture": "Картинка в картинке",
         "previous": "Предыдущее",
         "next": "Следующее",
-        "withTizenTube": "с TizenTube",
+        "withTizenTube": "с TizenTubeX",
         "share": {
             "title": "Поделиться",
             "button": "Поделиться",

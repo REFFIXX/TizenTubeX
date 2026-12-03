@@ -59,7 +59,7 @@
                     "longPress": "Hosszan lenyomva tartott funkciók",
                     "shorts": "Short-ok bekapcsolása",
                     "videoPreviews": "Videó előnézet kapcsolása",
-                    "ttWelcomeMsg": "TizenTube indítóüzenet megjelenítése",
+                    "ttWelcomeMsg": "TizenTubeX indítóüzenet megjelenítése",
                     "guestSignInReminder": "Vendég fiók bejelentkezés emlékeztető megjelenítése",
                     "reloadHomeOnStartup": "Kezdőképernyő újratöltése indításkor"
                 }
@@ -145,7 +145,7 @@
                     },
                     "launchToOnStartup": {
                         "title": "Kiválasztott kezdőoldal indításkor",
-                        "subtitle": "Válaszd ki azt az oldalt, amit a TizenTube nyit meg indításkor"
+                        "subtitle": "Válaszd ki azt az oldalt, amit a TizenTubeX nyit meg indításkor"
                     },
                     "categories": {
                         "search": "Search",
@@ -200,8 +200,8 @@
                 "minutes": "{{count}} minutes"
             },
             "updater": {
-                "title": "TizenTube Cobalt Updater",
-                "menuSubtitle": "Manage TizenTube Cobalt updates",
+                "title": "TizenTubeX Updater",
+                "menuSubtitle": "Manage TizenTubeX updates",
                 "versionSubtitle": "Current version: {{version}}",
                 "options": {
                     "checkForUpdates": "Check for updates",
@@ -209,7 +209,7 @@
                 },
                 "updateAvailable": {
                     "title": "Update Available",
-                    "subtitle": "A new version of TizenTube Cobalt is available: {{latestVersion}}, current: {{currentVersion}}"
+                    "subtitle": "A new version of TizenTubeX is available: {{latestVersion}}, current: {{currentVersion}}"
                 },
                 "releaseDate": "Release Date: {{date}}",
                 "updateNow": {
@@ -221,31 +221,31 @@
                     "subtitle": "Check for updates later."
                 },
                 "upToDate": {
-                    "title": "TizenTube is up to date",
-                    "subtitle": "You are using the latest version ({{version}}) of TizenTube Cobalt."
+                    "title": "TizenTubeX is up to date",
+                    "subtitle": "You are using the latest version ({{version}}) of TizenTubeX."
                 },
                 "checkFailed": {
-                    "title": "TizenTube update check failed",
+                    "title": "TizenTubeX update check failed",
                     "subtitle": "Could not check for updates."
                 },
                 "downloading": {
-                    "title": "TizenTube Update",
+                    "title": "TizenTubeX Update",
                     "subtitle": "Downloading update, please wait..."
                 }
             }
         },
         "ttSettings": {
-            "title": "TizenTube beállítások",
-            "madeByText": "Készítette: Reis Can (reisxd) csupa ❤️-vel",
-            "summary": "Nyisd meg a TizenTube beállításokat"
+            "title": "TizenTubeX beállítások",
+            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "summary": "Nyisd meg a TizenTubeX beállításokat"
         },
         "supportTT": {
-            "title": "Támogasd a TizenTube-ot",
-            "subtitle": "❤️ Fejezd ki a köszöneted a TizenTube és azok fejlesztései felé",
+            "title": "Támogasd a TizenTubeX-ot",
+            "subtitle": "❤️ Fejezd ki a köszöneted a TizenTubeX és azok fejlesztései felé",
             "content": {
-                "1": "Ha tetszik a TizenTube és támogatnád a fejlesztését:",
+                "1": "Ha tetszik a TizenTubeX és támogatnád a fejlesztését:",
                 "2": "1. Csillagozd be a GitHub-on, hogy többekhez eljusson",
-                "3": "2. Oszd meg a TizenTube-ot másokkal",
+                "3": "2. Oszd meg a TizenTubeX-ot másokkal",
                 "4": "Ha anyagilag is szeretnéd támogatni, a következő linkeken megteheted:",
                 "5": "- Hívj meg egy kávéra: https://www.buymeacoffee.com/reisxd (inkább ezen)",
                 "6": "- GitHub szponzorok: https://github.com/sponsors/reisxd"
@@ -253,8 +253,8 @@
         }
     },
     "welcomeMsg": {
-        "title": "Üdvözöl a TizenTube!",
-        "subtitle": "A testreszabáshoz navigálj a TizenTube beállításokra"
+        "title": "Üdvözöl a TizenTubeX!",
+        "subtitle": "A testreszabáshoz navigálj a TizenTubeX beállításokra"
     },
     "sponsorblock": {
         "segments": {
@@ -285,7 +285,7 @@
         "pictureInPicture": "Picture in Picture",
         "previous": "Previous",
         "next": "Next",
-        "withTizenTube": "with TizenTube",
+        "withTizenTube": "with TizenTubeX",
         "share": {
             "title": "Share",
             "button": "Share",

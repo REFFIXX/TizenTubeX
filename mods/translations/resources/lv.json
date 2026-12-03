@@ -145,7 +145,7 @@
                     },
                     "launchToOnStartup": {
                         "title": "Sākumlapa palaišanas brīdī",
-                        "subtitle": "Izvēlieties noklusējuma lapu, kuru TizenTube atvērs palaišanas brīdī"
+                        "subtitle": "Izvēlieties noklusējuma lapu, kuru TizenTubeX atvērs palaišanas brīdī"
                     },
                     "sortSubscriptionsByAlphabet": "Sort Subscriptions Alphabetically",
                     "categories": {
@@ -194,8 +194,8 @@
                 }
             },
             "updater": {
-                "title": "TizenTube Cobalt atjauninātājs",
-                "menuSubtitle": "Pārvaldīt TizenTube Cobalt atjauninājumus",
+                "title": "TizenTubeX atjauninātājs",
+                "menuSubtitle": "Pārvaldīt TizenTubeX atjauninājumus",
                 "versionSubtitle": "Pašreizējā versija: {{version}}",
                 "options": {
                     "checkForUpdates": "Pārbaudīt atjauninājumus",
@@ -203,7 +203,7 @@
                 },
                 "updateAvailable": {
                     "title": "Update Available",
-                    "subtitle": "A new version of TizenTube Cobalt is available: {{latestVersion}}, current: {{currentVersion}}"
+                    "subtitle": "A new version of TizenTubeX is available: {{latestVersion}}, current: {{currentVersion}}"
                 },
                 "releaseDate": "Release Date: {{date}}",
                 "updateNow": {
@@ -215,15 +215,15 @@
                     "subtitle": "Check for updates later."
                 },
                 "upToDate": {
-                    "title": "TizenTube is up to date",
-                    "subtitle": "You are using the latest version ({{version}}) of TizenTube Cobalt."
+                    "title": "TizenTubeX is up to date",
+                    "subtitle": "You are using the latest version ({{version}}) of TizenTubeX."
                 },
                 "checkFailed": {
-                    "title": "TizenTube update check failed",
+                    "title": "TizenTubeX update check failed",
                     "subtitle": "Could not check for updates."
                 },
                 "downloading": {
-                    "title": "TizenTube Update",
+                    "title": "TizenTubeX Update",
                     "subtitle": "Downloading update, please wait..."
                 }
             },
@@ -235,17 +235,17 @@
             }
         },
         "ttSettings": {
-            "title": "TizenTube iestatījumi",
-            "madeByText": "Izveidoja Reis Can (reisxd) ar ❤️",
-            "summary": "Atvērt TizenTube iestatījumus"
+            "title": "TizenTubeX iestatījumi",
+            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "summary": "Atvērt TizenTubeX iestatījumus"
         },
         "supportTT": {
-            "title": "Atbalstīt TizenTube",
-            "subtitle": "❤️ Atbalstiet TizenTube un tā izstrādi",
+            "title": "Atbalstīt TizenTubeX",
+            "subtitle": "❤️ Atbalstiet TizenTubeX un tā izstrādi",
             "content": {
-                "1": "Ja jums patīk lietot TizenTube un vēlaties atbalstīt tā izstrādi, apsveriet sekojošo:",
+                "1": "Ja jums patīk lietot TizenTubeX un vēlaties atbalstīt tā izstrādi, apsveriet sekojošo:",
                 "2": "1. Atzīmējiet GitHub repozitoriju ar zvaigznīti, lai palīdzētu uzlabot tā redzamību.",
-                "3": "2. Dalieties ar TizenTube ar citiem.",
+                "3": "2. Dalieties ar TizenTubeX ar citiem.",
                 "4": "Ja vēlaties sniegt finansiālu ieguldījumu, apsveriet ziedošanu:",
                 "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (ieteicams)",
                 "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
@@ -253,8 +253,8 @@
         }
     },
     "welcomeMsg": {
-        "title": "Laipni lūdzam TizenTube",
-        "subtitle": "Dodieties uz iestatījumiem un noklikšķiniet uz 'TizenTube iestatījumi', lai veiktu izmaiņas."
+        "title": "Laipni lūdzam TizenTubeX",
+        "subtitle": "Dodieties uz iestatījumiem un noklikšķiniet uz 'TizenTubeX iestatījumi', lai veiktu izmaiņas."
     },
     "sponsorblock": {
         "segments": {
@@ -285,7 +285,7 @@
         "pictureInPicture": "Picture in Picture",
         "previous": "Previous",
         "next": "Next",
-        "withTizenTube": "with TizenTube",
+        "withTizenTube": "with TizenTubeX",
         "share": {
             "title": "Share",
             "button": "Share",

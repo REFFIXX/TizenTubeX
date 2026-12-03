@@ -145,7 +145,7 @@
                     },
                     "launchToOnStartup": {
                         "title": "Spustit Na při Startu",
-                        "subtitle": "Zvolte výchozí stránku, na kterou TizenTube přejde při spuštění"
+                        "subtitle": "Zvolte výchozí stránku, na kterou TizenTubeX přejde při spuštění"
                     },
                     "sortSubscriptionsByAlphabet": "Seřadit Odběry Abecedně",
                     "disableChannelsOnSidebar": "Zakázat Kanály v Postranním Panelu",
@@ -194,8 +194,8 @@
                 }
             },
             "updater": {
-                "title": "Aktualizátor TizenTube Cobalt",
-                "menuSubtitle": "Správa aktualizací TizenTube Cobalt",
+                "title": "Aktualizátor TizenTubeX",
+                "menuSubtitle": "Správa aktualizací TizenTubeX",
                 "versionSubtitle": "Aktuální verze: {{version}}",
                 "options": {
                     "checkForUpdates": "Zkontrolovat aktualizace",
@@ -203,7 +203,7 @@
                 },
                 "updateAvailable": {
                     "title": "Update Available",
-                    "subtitle": "A new version of TizenTube Cobalt is available: {{latestVersion}}, current: {{currentVersion}}"
+                    "subtitle": "A new version of TizenTubeX is available: {{latestVersion}}, current: {{currentVersion}}"
                 },
                 "releaseDate": "Release Date: {{date}}",
                 "updateNow": {
@@ -215,15 +215,15 @@
                     "subtitle": "Check for updates later."
                 },
                 "upToDate": {
-                    "title": "TizenTube is up to date",
-                    "subtitle": "You are using the latest version ({{version}}) of TizenTube Cobalt."
+                    "title": "TizenTubeX is up to date",
+                    "subtitle": "You are using the latest version ({{version}}) of TizenTubeX."
                 },
                 "checkFailed": {
-                    "title": "TizenTube update check failed",
+                    "title": "TizenTubeX update check failed",
                     "subtitle": "Could not check for updates."
                 },
                 "downloading": {
-                    "title": "TizenTube Update",
+                    "title": "TizenTubeX Update",
                     "subtitle": "Downloading update, please wait..."
                 }
             },
@@ -235,17 +235,17 @@
             }
         },
         "ttSettings": {
-            "title": "Nastavení TizenTube",
-            "madeByText": "Vytvořil Reis Can (reisxd) s ❤️",
-            "summary": "Otevřít TizenTube Nastavení"
+            "title": "Nastavení TizenTubeX",
+            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "summary": "Otevřít TizenTubeX Nastavení"
         },
         "supportTT": {
-            "title": "Podpořte TizenTube",
-            "subtitle": "❤️ Vyjádřete podporu TizenTube a přispějte k jeho vývoji",
+            "title": "Podpořte TizenTubeX",
+            "subtitle": "❤️ Vyjádřete podporu TizenTubeX a přispějte k jeho vývoji",
             "content": {
-                "1": "Pokud se vám líbí TizenTube a chcete podpořit vývoj, zvažte následující:",
+                "1": "Pokud se vám líbí TizenTubeX a chcete podpořit vývoj, zvažte následující:",
                 "2": "1. Dejte hvězdičku repozitáři na Githubu, aby se mu zvýšila viditelnost.",
-                "3": "2. Sdílejte TizenTube s ostatními.",
+                "3": "2. Sdílejte TizenTubeX s ostatními.",
                 "4": "Pokud chcete přispět finančně, zvažte dar; přes:",
                 "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (preferováno)",
                 "6": "- Sponzoři GitHub: https://github.com/sponsors/reisxd"
@@ -253,8 +253,8 @@
         }
     },
     "welcomeMsg": {
-        "title": "Vítejte v TizenTube",
-        "subtitle": "Pro nastavení přejděte na sekci nastavení a klikněte na Nastavení TizenTube."
+        "title": "Vítejte v TizenTubeX",
+        "subtitle": "Pro nastavení přejděte na sekci nastavení a klikněte na Nastavení TizenTubeX."
     },
     "sponsorblock": {
         "segments": {
@@ -285,7 +285,7 @@
         "pictureInPicture": "Picture in Picture",
         "previous": "Previous",
         "next": "Next",
-        "withTizenTube": "with TizenTube",
+        "withTizenTube": "with TizenTubeX",
         "share": {
             "title": "Share",
             "button": "Share",

@@ -33,7 +33,7 @@
 
 ## Download & Install (Apps2Samsung)
 
-Most users only need **one file**:
+Most users only need **one self-contained app** (`TizenTubeXCobalt.wgt`) — it automatically starts and verifies the proxy on launch, working immediately on first click without needing a TV reboot:
 
 1. Download **`TizenTubeXCobalt.wgt`** from the [**Latest Release**](https://github.com/REFFIXX/TizenTubeX/releases/latest).
 2. Enable **Developer Mode** on your Samsung TV:
@@ -43,12 +43,12 @@ Most users only need **one file**:
 3. Open [**Apps2Samsung**](https://github.com/Apps2Samsung/Apps2Samsung/releases) on your PC and enable both in **Settings**:
    - **Force Samsung Certificate**
    - **Partner Signing**
-4. Click **Install a file...** and select **`TizenTubeXCobalt.wgt`**.
+4. Click **Install a file...** and select **`TizenTubeXCobalt.wgt`** (installs cleanly side-by-side using `ttx2K8m4R9.TizenTubeX`).
 
 > [!IMPORTANT]
 > **Which file do I need?**
 > - **Tizen 6 / 7 (and below):** Install **only `TizenTubeXCobalt.wgt`**. You do not need the Starter app.
-> - **Tizen 8 / 9 / 10 (`TizenTubeXStarter.wgt`):** Install **`TizenTubeXStarter.wgt` ONLY if the main `TizenTubeXCobalt.wgt` does not work on its own** (on Tizen 8/9/10, firmware blocks background services from auto-starting until the Starter app wakes them first).
+> - **Tizen 8 / 9 / 10 (`TizenTubeXStarter.wgt`):** Install **`TizenTubeXStarter.wgt` ONLY if the main `TizenTubeXCobalt.wgt` does not work on its own**.
 
 ---
 

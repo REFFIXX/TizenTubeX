@@ -584,11 +584,18 @@ function startServer(options) {
     });
 
     var fellBackToAnyHost = false;
+    proxyServer.isListening = false;
+    proxyServer.lastError = null;
+    proxyServer.on('listening', function () {
+        proxyServer.isListening = true;
+    });
     proxyServer.on('error', function (err) {
         if (!fellBackToAnyHost && err && err.code === 'EADDRNOTAVAIL' && listenHost !== '0.0.0.0') {
             fellBackToAnyHost = true;
             proxyServer.listen(listenPort, '0.0.0.0');
+            return;
         }
+        proxyServer.lastError = err && err.message ? err.message : String(err);
     });
 
     proxyServer.listen(listenPort, listenHost);

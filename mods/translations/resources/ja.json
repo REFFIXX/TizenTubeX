@@ -165,7 +165,7 @@
                     },
                     "launchToOnStartup": {
                         "title": "起動時に開くページ",
-                        "subtitle": "TizenTube の起動時にデフォルトで表示するページを選択してください"
+                        "subtitle": "TizenTubeX の起動時にデフォルトで表示するページを選択してください"
                     },
                     "categories": {
                         "search": "検索",
@@ -200,8 +200,8 @@
                 }
             },
             "updater": {
-                "title": "TizenTube Cobalt の更新",
-                "menuSubtitle": "TizenTube Cobalt の更新を管理します",
+                "title": "TizenTubeX の更新",
+                "menuSubtitle": "TizenTubeX の更新を管理します",
                 "versionSubtitle": "現在のバージョン: {{version}}",
                 "options": {
                     "checkForUpdates": "更新を確認する",
@@ -209,7 +209,7 @@
                 },
                 "updateAvailable": {
                     "title": "更新が利用可能です",
-                    "subtitle": "TizenTube Cobalt の新しいバージョンが利用可能です: {{latestVersion}}、現在: {{currentVersion}}"
+                    "subtitle": "TizenTubeX の新しいバージョンが利用可能です: {{latestVersion}}、現在: {{currentVersion}}"
                 },
                 "releaseDate": "リリース日: {{date}}",
                 "updateNow": {
@@ -221,31 +221,31 @@
                     "subtitle": "後で更新を確認します。"
                 },
                 "upToDate": {
-                    "title": "TizenTube は最新の状態です",
-                    "subtitle": "TizenTube Cobalt の最新のバージョン ({{version}}) を使用しています。"
+                    "title": "TizenTubeX は最新の状態です",
+                    "subtitle": "TizenTubeX の最新のバージョン ({{version}}) を使用しています。"
                 },
                 "checkFailed": {
-                    "title": "TizenTube の更新の確認に失敗しました",
+                    "title": "TizenTubeX の更新の確認に失敗しました",
                     "subtitle": "更新を確認できませんでした。"
                 },
                 "downloading": {
-                    "title": "TizenTube を更新",
+                    "title": "TizenTubeX を更新",
                     "subtitle": "更新をダウンロード中、しばらくお待ちください..."
                 }
             }
         },
         "ttSettings": {
-            "title": "TizenTube の設定",
-            "madeByText": "Made by Reis Can (reisxd) with ❤️",
-            "summary": "TizenTube の設定を開きます"
+            "title": "TizenTubeX の設定",
+            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "summary": "TizenTubeX の設定を開きます"
         },
         "supportTT": {
-            "title": "TizenTube をサポート",
-            "subtitle": "❤️ TizenTube と開発をサポートしましょう",
+            "title": "TizenTubeX をサポート",
+            "subtitle": "❤️ TizenTubeX と開発をサポートしましょう",
             "content": {
-                "1": "TizenTube を使用して気に入ったならば、以下をご検討ください:",
+                "1": "TizenTubeX を使用して気に入ったならば、以下をご検討ください:",
                 "2": "1. GitHub のリポジトリに Star を付けて、認知度の向上にご協力ください。",
-                "3": "2. TizenTube を他の人へ共有しましょう。",
+                "3": "2. TizenTubeX を他の人へ共有しましょう。",
                 "4": "金銭的なサポートをご希望の方は、寄付をご検討ください:",
                 "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (可能であれば)",
                 "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
@@ -253,8 +253,8 @@
         }
     },
     "welcomeMsg": {
-        "title": "TizenTube へようこそ",
-        "subtitle": "設定画面から「TizenTube の設定」を選択して設定を行ってください。"
+        "title": "TizenTubeX へようこそ",
+        "subtitle": "設定画面から「TizenTubeX の設定」を選択して設定を行ってください。"
     },
     "sponsorblock": {
         "segments": {
@@ -285,7 +285,7 @@
         "pictureInPicture": "ピクチャーインピクチャー",
         "previous": "前へ",
         "next": "次へ",
-        "withTizenTube": "with TizenTube",
+        "withTizenTube": "with TizenTubeX",
         "share": {
             "title": "共有",
             "button": "共有",

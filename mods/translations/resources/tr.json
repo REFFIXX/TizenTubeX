@@ -145,7 +145,7 @@
                     },
                     "launchToOnStartup": {
                         "title": "Açılışta Başlatılacak Sayfa",
-                        "subtitle": "TizenTube'un açılışta varsayılan olarak açacağı sayfayı seçin"
+                        "subtitle": "TizenTubeX'un açılışta varsayılan olarak açacağı sayfayı seçin"
                     },
                     "sortSubscriptionsByAlphabet": "Abonelikleri Alfabetik Sırala",
                     "disableChannelsOnSidebar": "Kenar Çubuğunda Kanalları Devre Dışı Bırak",
@@ -194,8 +194,8 @@
                 }
             },
             "updater": {
-                "title": "TizenTube Cobalt Güncelleyici",
-                "menuSubtitle": "TizenTube Cobalt güncellemelerini yönetin",
+                "title": "TizenTubeX Güncelleyici",
+                "menuSubtitle": "TizenTubeX güncellemelerini yönetin",
                 "versionSubtitle": "Geçerli sürüm: {{version}}",
                 "options": {
                     "checkForUpdates": "Güncellemeleri kontrol et",
@@ -203,7 +203,7 @@
                 },
                 "updateAvailable": {
                     "title": "Güncelleme Mevcut",
-                    "subtitle": "TizenTube Cobalt'in yeni bir sürümü mevcut: {{latestVersion}}, şu anki sürüm: {{currentVersion}}"
+                    "subtitle": "TizenTubeX'in yeni bir sürümü mevcut: {{latestVersion}}, şu anki sürüm: {{currentVersion}}"
                 },
                 "releaseDate": "Yayın Tarihi: {{date}}",
                 "updateNow": {
@@ -215,15 +215,15 @@
                     "subtitle": "Güncellemeleri daha sonra kontrol et."
                 },
                 "upToDate": {
-                    "title": "TizenTube Güncel",
-                    "subtitle": "TizenTube Cobalt'in en son sürümünü ({{version}}) kullanıyorsunuz."
+                    "title": "TizenTubeX Güncel",
+                    "subtitle": "TizenTubeX'in en son sürümünü ({{version}}) kullanıyorsunuz."
                 },
                 "checkFailed": {
-                    "title": "TizenTube güncelleme denetimi başarısız oldu",
+                    "title": "TizenTubeX güncelleme denetimi başarısız oldu",
                     "subtitle": "Güncellemeler denetlenemedi."
                 },
                 "downloading": {
-                    "title": "TizenTube Güncellemesi",
+                    "title": "TizenTubeX Güncellemesi",
                     "subtitle": "Güncelleme indiriliyor, lütfen bekleyin..."
                 }
             },
@@ -235,17 +235,17 @@
             }
         },
         "ttSettings": {
-            "title": "TizenTube Ayarları",
-            "madeByText": "Reis Can (reisxd) tarafından ❤️ ile yapıldı",
-            "summary": "TizenTube Ayarlarını Aç"
+            "title": "TizenTubeX Ayarları",
+            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "summary": "TizenTubeX Ayarlarını Aç"
         },
         "supportTT": {
-            "title": "TizenTube'u Destekleyin",
-            "subtitle": "❤️ TizenTube'a ve geliştirilmesine destek olun",
+            "title": "TizenTubeX'u Destekleyin",
+            "subtitle": "❤️ TizenTubeX'a ve geliştirilmesine destek olun",
             "content": {
-                "1": "TizenTube'u kullanmaktan memnunsanız ve geliştirilmesini desteklemek istiyorsanız, şunları değerlendirebilirsiniz:",
+                "1": "TizenTubeX'u kullanmaktan memnunsanız ve geliştirilmesini desteklemek istiyorsanız, şunları değerlendirebilirsiniz:",
                 "2": "1. Görünürlüğünü artırmaya yardımcı olmak için GitHub deposuna yıldız verin.",
-                "3": "2. TizenTube'u başkalarıyla paylaşın.",
+                "3": "2. TizenTubeX'u başkalarıyla paylaşın.",
                 "4": "Maddi olarak katkıda bulunmak isterseniz bağış yapmayı düşünebilirsiniz:",
                 "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (tercihen)",
                 "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
@@ -253,8 +253,8 @@
         }
     },
     "welcomeMsg": {
-        "title": "TizenTube'a Hoş Geldiniz",
-        "subtitle": "Ayarlar menüsüne gidip TizenTube Ayarları'na tıklayarak ayarları açabilirsiniz."
+        "title": "TizenTubeX'a Hoş Geldiniz",
+        "subtitle": "Ayarlar menüsüne gidip TizenTubeX Ayarları'na tıklayarak ayarları açabilirsiniz."
     },
     "sponsorblock": {
         "segments": {
@@ -285,7 +285,7 @@
         "pictureInPicture": "Resim İçinde Resim",
         "previous": "Önceki",
         "next": "Sonraki",
-        "withTizenTube": "TizenTube ile",
+        "withTizenTube": "TizenTubeX ile",
         "share": {
             "title": "Paylaş",
             "button": "Paylaş",

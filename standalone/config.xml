@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="https://tizentubex.app" version="1.0.0" viewmodes="maximized">
+<widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="https://tizentubex.app" version="1.0.1" viewmodes="maximized">
     <access origin="*" subdomains="true"></access>
     <tizen:allow-navigation href="*"/>
-    <tizen:application id="ttx9K4m2P7.TizenTubeX" package="ttx9K4m2P7" required_version="3.0"/>
+    <tizen:application id="ttx2K8m4R9.TizenTubeX" package="ttx2K8m4R9" required_version="3.0"/>
     <author href="https://github.com/REFFIXX/TizenTubeX">REFFIXX</author>
     <content src="index.html"/>
     <feature name="http://tizen.org/feature/screen.size.all"/>
@@ -30,11 +30,8 @@
     <tizen:privilege name="http://tizen.org/privilege/mediacapture"/>
     <tizen:privilege name="http://tizen.org/privilege/unlimitedstorage"/>
     <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
-    <tizen:metadata key="http://samsung.com/tv/metadata/pkgid" value="com.samsung.tv.cobalt"/>
-    <tizen:metadata key="http://samsung.com/tv/metadata/nativeID" value="com.samsung.tv.cobalt-app-test"/>
-    <tizen:metadata key="http://samsung.com/tv/metadata/native.userdata" value="--base_url=https://www.youtube.com/tv --proxy=http://127.0.0.2:8201 --content=/home/owner/share/tizentubex-content --dial_name=TizenTubeX --use_eden"/>
     <tizen:profile name="tv-samsung"/>
-    <tizen:service id="ttx9K4m2P7.StandaloneService" auto-restart="true" on-boot="true">
+    <tizen:service id="ttx2K8m4R9.StandaloneService" auto-restart="true" on-boot="false">
         <tizen:content src="service/dist/index.js"/>
         <tizen:name>StandaloneService</tizen:name>
         <tizen:description>StandaloneService</tizen:description>

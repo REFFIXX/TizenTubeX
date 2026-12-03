@@ -145,7 +145,7 @@
                     },
                     "launchToOnStartup": {
                         "title": "Lancia all'Avvio",
-                        "subtitle": "Seleziona la pagina che TizenTube aprirà all'avvio"
+                        "subtitle": "Seleziona la pagina che TizenTubeX aprirà all'avvio"
                     },
                     "sortSubscriptionsByAlphabet": "Iscrizioni in ordine alfabetico",
                     "categories": {
@@ -194,8 +194,8 @@
                 }
             },
             "updater": {
-                "title": "Aggiorna TizenTube Cobalt",
-                "menuSubtitle": "Gestisci gli aggiornamenti di TizenTube Cobalt",
+                "title": "Aggiorna TizenTubeX",
+                "menuSubtitle": "Gestisci gli aggiornamenti di TizenTubeX",
                 "versionSubtitle": "Versione attuale: {{version}}",
                 "options": {
                     "checkForUpdates": "Controlla aggiornamenti",
@@ -203,7 +203,7 @@
                 },
                 "updateAvailable": {
                     "title": "Update Available",
-                    "subtitle": "A new version of TizenTube Cobalt is available: {{latestVersion}}, current: {{currentVersion}}"
+                    "subtitle": "A new version of TizenTubeX is available: {{latestVersion}}, current: {{currentVersion}}"
                 },
                 "releaseDate": "Release Date: {{date}}",
                 "updateNow": {
@@ -215,15 +215,15 @@
                     "subtitle": "Check for updates later."
                 },
                 "upToDate": {
-                    "title": "TizenTube is up to date",
-                    "subtitle": "You are using the latest version ({{version}}) of TizenTube Cobalt."
+                    "title": "TizenTubeX is up to date",
+                    "subtitle": "You are using the latest version ({{version}}) of TizenTubeX."
                 },
                 "checkFailed": {
-                    "title": "TizenTube update check failed",
+                    "title": "TizenTubeX update check failed",
                     "subtitle": "Could not check for updates."
                 },
                 "downloading": {
-                    "title": "TizenTube Update",
+                    "title": "TizenTubeX Update",
                     "subtitle": "Downloading update, please wait..."
                 }
             },
@@ -235,17 +235,17 @@
             }
         },
         "ttSettings": {
-            "title": "Impostazioni TizenTube",
-            "madeByText": "Creato da Reis Can (reisxd) con ❤️",
-            "summary": "Apri Impostazioni TizenTube"
+            "title": "Impostazioni TizenTubeX",
+            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "summary": "Apri Impostazioni TizenTubeX"
         },
         "supportTT": {
-            "title": "Supporta TizenTube",
-            "subtitle": "❤️ Mostra supporto per TizenTube e il suo sviluppo",
+            "title": "Supporta TizenTubeX",
+            "subtitle": "❤️ Mostra supporto per TizenTubeX e il suo sviluppo",
             "content": {
-                "1": "Se ti sta piacendo TizenTube e vuoi supportare il suo sviluppo, considera di:",
+                "1": "Se ti sta piacendo TizenTubeX e vuoi supportare il suo sviluppo, considera di:",
                 "2": "1. Mettere una Stella alla repository GitHub per aiutare ad aumentare la sua visibilità.",
-                "3": "2. Condividi TizenTube con altri.",
+                "3": "2. Condividi TizenTubeX con altri.",
                 "4": "Se vuoi contribuire finanziariamente, considera una donazione:",
                 "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (preferibilmente)",
                 "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
@@ -253,8 +253,8 @@
         }
     },
     "welcomeMsg": {
-        "title": "Benvenuto in TizenTube",
-        "subtitle": "Vai su Impostazioni e seleziona Impostazioni TizenTube per la configurazione."
+        "title": "Benvenuto in TizenTubeX",
+        "subtitle": "Vai su Impostazioni e seleziona Impostazioni TizenTubeX per la configurazione."
     },
     "sponsorblock": {
         "segments": {
@@ -285,7 +285,7 @@
         "pictureInPicture": "Picture in Picture",
         "previous": "Previous",
         "next": "Next",
-        "withTizenTube": "with TizenTube",
+        "withTizenTube": "with TizenTubeX",
         "share": {
             "title": "Share",
             "button": "Share",

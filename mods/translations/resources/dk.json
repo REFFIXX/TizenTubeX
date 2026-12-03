@@ -145,7 +145,7 @@
                     },
                     "launchToOnStartup": {
                         "title": "Startside ved Opstart",
-                        "subtitle": "Vælg den standardside, TizenTube åbner ved opstart"
+                        "subtitle": "Vælg den standardside, TizenTubeX åbner ved opstart"
                     },
                     "sortSubscriptionsByAlphabet": "Sort Subscriptions Alphabetically",
                     "categories": {
@@ -194,8 +194,8 @@
                 }
             },
             "updater": {
-                "title": "TizenTube Cobalt Updater",
-                "menuSubtitle": "Administrér TizenTube Cobalt-opdateringer",
+                "title": "TizenTubeX Updater",
+                "menuSubtitle": "Administrér TizenTubeX-opdateringer",
                 "versionSubtitle": "Nuværende version: {{version}}",
                 "options": {
                     "checkForUpdates": "Søg efter opdateringer",
@@ -203,7 +203,7 @@
                 },
                 "updateAvailable": {
                     "title": "Update Available",
-                    "subtitle": "A new version of TizenTube Cobalt is available: {{latestVersion}}, current: {{currentVersion}}"
+                    "subtitle": "A new version of TizenTubeX is available: {{latestVersion}}, current: {{currentVersion}}"
                 },
                 "releaseDate": "Release Date: {{date}}",
                 "updateNow": {
@@ -215,15 +215,15 @@
                     "subtitle": "Check for updates later."
                 },
                 "upToDate": {
-                    "title": "TizenTube is up to date",
-                    "subtitle": "You are using the latest version ({{version}}) of TizenTube Cobalt."
+                    "title": "TizenTubeX is up to date",
+                    "subtitle": "You are using the latest version ({{version}}) of TizenTubeX."
                 },
                 "checkFailed": {
-                    "title": "TizenTube update check failed",
+                    "title": "TizenTubeX update check failed",
                     "subtitle": "Could not check for updates."
                 },
                 "downloading": {
-                    "title": "TizenTube Update",
+                    "title": "TizenTubeX Update",
                     "subtitle": "Downloading update, please wait..."
                 }
             },
@@ -235,17 +235,17 @@
             }
         },
         "ttSettings": {
-            "title": "TizenTube-indstillinger",
-            "madeByText": "Lavet af Reis Can (reisxd) med ❤️",
-            "summary": "Åbn TizenTube-indstillinger"
+            "title": "TizenTubeX-indstillinger",
+            "madeByText": "TizenTubeX af REFFIXX • Baseret på TizenTube af Reis Can",
+            "summary": "Åbn TizenTubeX-indstillinger"
         },
         "supportTT": {
-            "title": "Støt TizenTube",
-            "subtitle": "❤️ Vis støtte til TizenTube og dets udvikling",
+            "title": "Støt TizenTubeX",
+            "subtitle": "❤️ Vis støtte til TizenTubeX og dets udvikling",
             "content": {
-                "1": "Hvis du nyder at bruge TizenTube og gerne vil støtte dets udvikling, kan du overveje følgende:",
+                "1": "Hvis du nyder at bruge TizenTubeX og gerne vil støtte dets udvikling, kan du overveje følgende:",
                 "2": "1. Giv GitHub-repositoriet en stjerne for at hjælpe med at øge dets synlighed.",
-                "3": "2. Del TizenTube med andre.",
+                "3": "2. Del TizenTubeX med andre.",
                 "4": "Hvis du gerne vil bidrage økonomisk, kan du overveje at donere:",
                 "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (helst)",
                 "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
@@ -253,8 +253,8 @@
         }
     },
     "welcomeMsg": {
-        "title": "Velkommen til TizenTube",
-        "subtitle": "Gå til indstillinger, og klik på TizenTube-indstillinger for at åbne indstillingerne."
+        "title": "Velkommen til TizenTubeX",
+        "subtitle": "Gå til indstillinger, og klik på TizenTubeX-indstillinger for at åbne indstillingerne."
     },
     "sponsorblock": {
         "segments": {
@@ -285,7 +285,7 @@
         "pictureInPicture": "Picture in Picture",
         "previous": "Previous",
         "next": "Next",
-        "withTizenTube": "with TizenTube",
+        "withTizenTube": "with TizenTubeX",
         "share": {
             "title": "Share",
             "button": "Share",
