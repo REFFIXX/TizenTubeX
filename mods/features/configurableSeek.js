@@ -32,6 +32,7 @@ function consumeEvent(evt) {
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     document.addEventListener('keydown', (evt) => {
         if (evt.keyCode !== LEFT_KEY_CODE && evt.keyCode !== RIGHT_KEY_CODE) return;
+        if (!location.hash.includes('/watch')) return;
         const seekInterval = getSeekInterval();
         if (seekInterval === DEFAULT_SEEK_INTERVAL) return;
         if (!isProgressBarFocused()) return;

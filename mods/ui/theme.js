@@ -163,6 +163,20 @@ export function buildThemeCss(cfg) {
 `;
     }
 
+    if (configRead('enableTurboScrollMode')) {
+        css += `
+    /* Turbo Scroll Mode: keep TV GPU locked at 60fps when browsing */
+    ytlr-tile-renderer,
+    ytlr-shelf-renderer,
+    ytlr-lockup-view-model,
+    ytlr-tile-renderer *,
+    ytlr-lockup-view-model * {
+        transition: none !important;
+        animation: none !important;
+    }
+`;
+    }
+
     return css;
 }
 
@@ -197,6 +211,7 @@ function updateStyle() {
 
 const THEME_CONFIG_KEYS = new Set([
     'enableMonokaiTheme',
+    'enableTurboScrollMode',
     'focusContainerColor',
     'routeColor',
     'themePreset',

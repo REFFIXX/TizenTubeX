@@ -13,6 +13,7 @@ import { resetDecoderHealth } from './features/xtremePlayback.js';
 import { togglePerformanceHudOverlay } from './features/performanceHud.js';
 import { blockChannelEntry, unblockChannelEntry } from './features/feedControl.js';
 import updateStyle, { exportThemeConfig } from './ui/theme.js';
+import { runDiagnosticsAndShowModal } from './features/diagnostics.js';
 
 export default function resolveCommand(cmd, _) {
     // resolveCommand function is pretty OP, it can do from opening modals, changing client settings and way more.
@@ -92,6 +93,9 @@ export function patchResolveCommand() {
                     return true;
                 }
                 if (cmd?.startInlinePlaybackCommand) {
+                    if (!configRead('enablePreviews') || configRead('enableTurboScrollMode')) {
+                        return false;
+                    }
                     const watchDefault = document.querySelector('ytlr-watch-default');
                     const isWatching = location.hash.includes('/watch') ||
                         (watchDefault && watchDefault.getAttribute('hybridnavfocusable') === 'true');
@@ -596,6 +600,9 @@ function customAction(action, parameters) {
             );
             break;
         }
+        case 'RUN_DIAGNOSTICS':
+            runDiagnosticsAndShowModal();
+            break;
     }
 }
 

@@ -1,6 +1,7 @@
 // Picture in Picture Mode for TizenTubeX
 
 import resolveCommand from "../resolveCommand.js";
+import { configRead } from "../config.js";
 
 window.isPipPlaying = false;
 let PlayerService = null;
@@ -17,7 +18,7 @@ function pipLoad() {
     const PlaybackPreviewServiceStop = PlaybackPreviewService.stop;
 
     PlaybackPreviewService.start = function (...args) {
-        if (window.isPipPlaying) return;
+        if (window.isPipPlaying || !configRead('enablePreviews') || configRead('enableTurboScrollMode')) return;
         return PlaybackPreviewServiceStart.apply(this, args);
     };
 

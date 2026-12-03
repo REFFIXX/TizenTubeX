@@ -229,6 +229,15 @@ function startServer(options) {
     };
     getUserScriptInfo();
     const memoryCerts = {};
+    const upstreamHttpsModule = parseInt(process.version.split('.')[0].replace('v', ''), 10) >= 13 ? ogHttps : https;
+    const keepAliveHttpsAgent = typeof upstreamHttpsModule.Agent === 'function'
+        ? new upstreamHttpsModule.Agent({
+            keepAlive: true,
+            maxSockets: 16,
+            maxFreeSockets: 8,
+            keepAliveMsecs: 30000
+        })
+        : undefined;
 
     function getValidHostCertificate(hostname) {
         const currentNow = nowFn();
@@ -421,6 +430,7 @@ function startServer(options) {
             headers: reqHeaders,
             servername: hostname,
             lookup: lookupFn,
+            agent: keepAliveHttpsAgent,
             rejectUnauthorized: true,
             maxHeaderSize: 1024 * 1024
         }, targetResponse => {
@@ -633,6 +643,12 @@ function startServer(options) {
             return;
         }
         proxyServer.lastError = err && err.message ? err.message : String(err);
+    });
+
+    proxyServer.on('close', function () {
+        if (keepAliveHttpsAgent && typeof keepAliveHttpsAgent.destroy === 'function') {
+            try { keepAliveHttpsAgent.destroy(); } catch (_) { }
+        }
     });
 
     proxyServer.listen(listenPort, listenHost);

@@ -196,6 +196,8 @@
                         }
                     },
                     "enableSidebarRefreshButton": "Vis Opdatér-knap i sidebaren",
+                    "turboScrollMode": "Turbo Scroll-tilstand (Hurtigere 60fps brugerflade)",
+                    "turboScrollModeSub": "Deaktiverer hover-forhåndsvisning, tunge animationer og 720p opskalering",
                     "disableEnlargingThumbnails": "Deaktivér forstørrelse af thumbnails",
                     "enableShrinkingThumbnails": "Aktivér formindskning af thumbnails",
                     "sortSidebarContents": {
@@ -340,6 +342,21 @@
                     "subtitle": "Henter opdatering, vent venligst..."
                 }
             },
+            "diagnostics": {
+                "title": "Diagnostik og Codec-selvtest",
+                "menuSubtitle": "Tjek proxy :8211-hastighed, hardware-codecs og API-forbindelse",
+                "subtitle": "Live hardware- og netværkstjek for TizenTubeX",
+                "appAndEngine": "App og motor",
+                "proxyHealth": "Lokal proxy (:8211)",
+                "videoDecoders": "Hardware videodekodere",
+                "audioDecoders": "Lyddekodere",
+                "apiReachability": "API-forbindelse",
+                "statusOk": "OK",
+                "statusFail": "Fejlede",
+                "statusUnknown": "Ukendt",
+                "retest": "Kør selvtest igen",
+                "retestSub": "Test lokal proxy, hardware-codecs og eksterne API'er igen"
+            },
             "time": {
                 "second": "{{count}} sekund",
                 "seconds": "{{count}} sekunder",
@@ -371,6 +388,8 @@
         },
         "toasts": {
             "skipping": "Springer {{segment}} over",
+            "skippingWithUndo": "Sprang {{segment}} over • Tryk Tilbage for at fortryde",
+            "undone": "Gendannede {{segment}} — springes ikke over igen",
             "notSkipping": "Springer ikke {{segment}} over (blev sprunget over {{count}} gange)",
             "skip": "Spring {{segment}} over",
             "skipToHighlight": "Spring til højdepunkt"

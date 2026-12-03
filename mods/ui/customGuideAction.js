@@ -2,18 +2,28 @@ import { configChangeEmitter, configRead, configWrite } from "../config.js";
 import getCommandExecutor from "./customCommandExecution.js";
 import { GuideEntryRenderer } from "./ytUI.js";
 
-const origParse = JSON.parse;
-JSON.parse = function () {
-    const r = origParse.apply(this, arguments);
+function shallowCloneGuideItem(item) {
+    if (!item || typeof item !== 'object') return item;
+    if (item.guideEntryRenderer) {
+        return {
+            guideEntryRenderer: Object.assign({}, item.guideEntryRenderer)
+        };
+    }
+    return Object.assign({}, item);
+}
+
+export function transformGuideJson(r) {
     if (!r || typeof r !== 'object') return r;
     try {
         const guideSection = r.items?.[0]?.guideSectionRenderer;
-        if (guideSection && !configRead('enableShorts')) {
+        if (!guideSection || !Array.isArray(guideSection.items)) return r;
+
+        if (!configRead('enableShorts')) {
             guideSection.items = guideSection.items.filter(item =>
                 item.guideEntryRenderer?.navigationEndpoint?.reelWatchEndpoint?.watchEndpointSource !== 'REEL_WATCH_ENDPOINT_SOURCE_SHORTS_PIVOT_BAR');
         }
         const order = configRead('sidebarContentsOrder');
-        if (guideSection && Array.isArray(order)) {
+        if (Array.isArray(order)) {
             let orderChanged = false;
             for (const item of guideSection.items) {
                 const itemOrder = item.guideEntryRenderer?.navigationEndpoint?.browseEndpoint?.browseId
@@ -27,22 +37,20 @@ JSON.parse = function () {
             if (orderChanged) configWrite('sidebarContentsOrder', order);
         }
         if (configRead('sidebarContentsOrder')?.length === 0) {
-            if (r.items && Array.isArray(r.items) && r.items[0].guideSectionRenderer) {
-                const newOrder = [];
-                for (const item of r.items[0].guideSectionRenderer.items) {
-                    const browseId = item.guideEntryRenderer?.navigationEndpoint?.browseEndpoint?.browseId;
-                    if (browseId) {
-                        newOrder.push(browseId);
-                    } else if (item.guideEntryRenderer?.navigationEndpoint?.searchEndpoint) {
-                        newOrder.push('search');
-                    }
+            const newOrder = [];
+            for (const item of guideSection.items) {
+                const browseId = item.guideEntryRenderer?.navigationEndpoint?.browseEndpoint?.browseId;
+                if (browseId) {
+                    newOrder.push(browseId);
+                } else if (item.guideEntryRenderer?.navigationEndpoint?.searchEndpoint) {
+                    newOrder.push('search');
                 }
-                configWrite('sidebarContentsOrder', newOrder);
             }
-        } else if (r.items && Array.isArray(r.items) && r.items[0].guideSectionRenderer) {
+            configWrite('sidebarContentsOrder', newOrder);
+        } else {
             const currentOrder = configRead('sidebarContentsOrder');
-            const items = r.items[0].guideSectionRenderer.items;
-            const copiedItems = origParse(JSON.stringify(items));
+            const items = guideSection.items;
+            const copiedItems = items.map(shallowCloneGuideItem);
 
             const existingBrowseIds = new Set();
             for (const item of copiedItems) {
@@ -90,11 +98,11 @@ JSON.parse = function () {
                     orderedItems.push(item);
                 }
             });
-            r.items[0].guideSectionRenderer.items = orderedItems;
+            guideSection.items = orderedItems;
         }
 
         // Optional sidebar Refresh button (#780)
-        if (guideSection && configRead('enableSidebarRefreshButton')) {
+        if (configRead('enableSidebarRefreshButton')) {
             const hasRefresh = guideSection.items.some(item => item.guideEntryRenderer?.icon?.iconType === 'REFRESH');
             if (!hasRefresh) {
                 guideSection.items.push(GuideEntryRenderer(
@@ -111,22 +119,20 @@ JSON.parse = function () {
 
         const disabledSidebarContents = configRead('disabledSidebarContents');
         const disableChannelsOnSidebar = configRead('disableChannelsOnSidebar');
-        if (r.items && Array.isArray(r.items) && r.items[0].guideSectionRenderer) {
-            for (let i = 0; i < r.items.length; i++) {
-                const section = r.items[i].guideSectionRenderer;
-                if (!section || !Array.isArray(section.items)) continue;
-                section.originalItems = section.items.slice();
-                for (let j = 0; j < section.items.length; j++) {
-                    const item = section.items[j].guideEntryRenderer;
-                    if (!item) continue;
-                    if ((disabledSidebarContents?.length &&
-                        disabledSidebarContents.includes(item.navigationEndpoint?.browseEndpoint ?
-                            item.navigationEndpoint.browseEndpoint.browseId :
-                            'search'))
-                        || (disableChannelsOnSidebar && item?.thumbnail)) {
-                        section.items.splice(j, 1);
-                        j--;
-                    }
+        for (let i = 0; i < r.items.length; i++) {
+            const section = r.items[i].guideSectionRenderer;
+            if (!section || !Array.isArray(section.items)) continue;
+            section.originalItems = section.items.slice();
+            for (let j = 0; j < section.items.length; j++) {
+                const item = section.items[j].guideEntryRenderer;
+                if (!item) continue;
+                if ((disabledSidebarContents?.length &&
+                    disabledSidebarContents.includes(item.navigationEndpoint?.browseEndpoint ?
+                        item.navigationEndpoint.browseEndpoint.browseId :
+                        'search'))
+                    || (disableChannelsOnSidebar && item?.thumbnail)) {
+                    section.items.splice(j, 1);
+                    j--;
                 }
             }
         }
@@ -135,7 +141,7 @@ JSON.parse = function () {
     }
 
     return r;
-};
+}
 
 configChangeEmitter.addEventListener('configChange', (e) => {
     if (

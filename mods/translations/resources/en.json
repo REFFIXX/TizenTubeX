@@ -219,6 +219,8 @@
                         }
                     },
                     "enableSidebarRefreshButton": "Show Refresh Button in Sidebar",
+                    "turboScrollMode": "Turbo Scroll Mode (Faster 60fps Browsing)",
+                    "turboScrollModeSub": "Disables hover previews, heavy animations, and 720p thumbnail upscaling",
                     "disableEnlargingThumbnails": "Disable Enlarged Thumbnails",
                     "enableShrinkingThumbnails": "Enable Shrinked Thumbnails"
                 }
@@ -348,6 +350,21 @@
                     "title": "TizenTubeX Update",
                     "subtitle": "Downloading update, please wait..."
                 }
+            },
+            "diagnostics": {
+                "title": "Diagnostics & Codec Self-Test",
+                "menuSubtitle": "Check proxy :8211 latency, hardware codecs, and API health",
+                "subtitle": "Live hardware & network check for TizenTubeX",
+                "appAndEngine": "App & Engine",
+                "proxyHealth": "Local Proxy (:8211)",
+                "videoDecoders": "Hardware Video Decoders",
+                "audioDecoders": "Audio Decoders",
+                "apiReachability": "API Reachability",
+                "statusOk": "OK",
+                "statusFail": "Failed",
+                "statusUnknown": "Unknown",
+                "retest": "Run Self-Test Again",
+                "retestSub": "Re-probe local proxy, hardware codecs, and remote APIs"
             }
         },
         "ttSettings": {
@@ -374,6 +391,8 @@
         },
         "toasts": {
             "skipping": "Skipping {{segment}}",
+            "skippingWithUndo": "Skipped {{segment}} • Press Back to Undo",
+            "undone": "Restored {{segment}} — won't skip again",
             "notSkipping": "Not skipping {{segment}} (was skipped {{count}} times)",
             "skip": "Skip {{segment}}",
             "skipToHighlight": "Skip to highlight"

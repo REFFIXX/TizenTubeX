@@ -3,6 +3,7 @@ import resolveCommand from '../resolveCommand.js';
 import { timelyAction, longPressData, MenuServiceItemRenderer, ShelfRenderer, TileRenderer, ButtonRenderer } from '../ui/ytUI.js';
 import { findFeedbackToken } from '../utils/innerTubeCalls.js';
 import { PatchSettings } from '../ui/customYTSettings.js';
+import { transformGuideJson } from '../ui/customGuideAction.js';
 import { isHdrFormat } from './hdr.js';
 import { selectXtremeAdaptiveFormats } from './xtremePlayback.js';
 import {
@@ -24,34 +25,63 @@ function safeClone(obj) {
 }
 
 const DEARROW_CACHE_MAX = 500;
+const DEARROW_HIT_TTL_MS = 2 * 60 * 60 * 1000;
+const DEARROW_MISS_TTL_MS = 30 * 60 * 1000;
+const DEARROW_MAX_CONCURRENT = 5;
 const deArrowCache = new Map();
 const deArrowInFlight = new Map();
+const deArrowQueue = [];
+let deArrowActiveCount = 0;
+
+function drainDeArrowQueue() {
+  while (deArrowActiveCount < DEARROW_MAX_CONCURRENT && deArrowQueue.length > 0) {
+    const job = deArrowQueue.shift();
+    deArrowActiveCount++;
+    fetch(`https://sponsor.ajay.app/api/branding?videoID=${job.videoID}`)
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        const value = data || null;
+        if (deArrowCache.size >= DEARROW_CACHE_MAX) {
+          const oldestKey = deArrowCache.keys().next().value;
+          deArrowCache.delete(oldestKey);
+        }
+        deArrowCache.set(job.videoID, { value, ts: Date.now() });
+        job.resolve(value);
+      })
+      .catch(() => {
+        if (deArrowCache.size >= DEARROW_CACHE_MAX) {
+          const oldestKey = deArrowCache.keys().next().value;
+          deArrowCache.delete(oldestKey);
+        }
+        deArrowCache.set(job.videoID, { value: null, ts: Date.now() });
+        job.resolve(null);
+      })
+      .finally(() => {
+        deArrowActiveCount--;
+        deArrowInFlight.delete(job.videoID);
+        drainDeArrowQueue();
+      });
+  }
+}
 
 function fetchDeArrowCached(videoID) {
+  const now = Date.now();
   if (deArrowCache.has(videoID)) {
-    return Promise.resolve(deArrowCache.get(videoID));
+    const entry = deArrowCache.get(videoID);
+    const ttl = entry.value ? DEARROW_HIT_TTL_MS : DEARROW_MISS_TTL_MS;
+    if (now - entry.ts < ttl) {
+      return Promise.resolve(entry.value);
+    }
+    deArrowCache.delete(videoID);
   }
   if (deArrowInFlight.has(videoID)) {
     return deArrowInFlight.get(videoID);
   }
 
-  const req = fetch(`https://sponsor.ajay.app/api/branding?videoID=${videoID}`)
-    .then(res => (res.ok ? res.json() : null))
-    .then(data => {
-      deArrowInFlight.delete(videoID);
-      if (data) {
-        if (deArrowCache.size >= DEARROW_CACHE_MAX) {
-          const oldestKey = deArrowCache.keys().next().value;
-          deArrowCache.delete(oldestKey);
-        }
-        deArrowCache.set(videoID, data);
-      }
-      return data;
-    })
-    .catch(() => {
-      deArrowInFlight.delete(videoID);
-      return null;
-    });
+  const req = new Promise(resolve => {
+    deArrowQueue.push({ videoID, resolve });
+    drainDeArrowQueue();
+  });
 
   deArrowInFlight.set(videoID, req);
   return req;
@@ -291,6 +321,25 @@ function stripPopupActions(actions, blockUpsells) {
   });
 }
 
+const SKIP_AD_WALK_KEYS = new Set([
+  'streamingData',
+  'captions',
+  'storyboards',
+  'thumbnails',
+  'trackingParams',
+  'clickTrackingParams',
+  'accessibility',
+  'loggingDirectives',
+  'serviceTrackingParams',
+  'responseContext',
+  'thumbnailOverlays',
+  'runs',
+  'colorInfo',
+  'playabilityStatus',
+  'videoDetails',
+  'microformat'
+]);
+
 function stripAdSlots(node, adBlockEnabled, blockUpsells, signinReminderEnabled, depth = 0) {
   if (!node || typeof node !== 'object' || depth > 24) return;
   if (Array.isArray(node)) {
@@ -304,20 +353,46 @@ function stripAdSlots(node, adBlockEnabled, blockUpsells, signinReminderEnabled,
   } else {
     for (const key in node) {
       if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
-      if (key === 'streamingData' || key === 'captions' || key === 'storyboards') continue;
+      if (SKIP_AD_WALK_KEYS.has(key)) continue;
       stripAdSlots(node[key], adBlockEnabled, blockUpsells, signinReminderEnabled, depth + 1);
     }
   }
+}
+
+function hasYouTubeResponseRootKey(r) {
+  return (
+    r.contents !== undefined ||
+    r.continuationContents !== undefined ||
+    r.adPlacements !== undefined ||
+    r.playerAds !== undefined ||
+    r.adSlots !== undefined ||
+    r.streamingData !== undefined ||
+    r.playerResponse !== undefined ||
+    r.onResponseReceivedActions !== undefined ||
+    r.onResponseReceivedEndpoints !== undefined ||
+    r.frameworkUpdates !== undefined ||
+    r.endscreen !== undefined ||
+    r.messages !== undefined ||
+    r.entries !== undefined ||
+    r.title !== undefined ||
+    r.playerOverlays !== undefined ||
+    r.transportControls !== undefined ||
+    r.items !== undefined
+  );
 }
 
 const transformedObjects = new WeakSet();
 
 export function transformYouTubeJson(r) {
   if (!r || typeof r !== 'object') return r;
+  if (!Array.isArray(r) && !hasYouTubeResponseRootKey(r)) return r;
   if (transformedObjects.has(r)) return r;
   transformedObjects.add(r);
 
   try {
+    if (Array.isArray(r.items) && r.items[0]?.guideSectionRenderer) {
+      transformGuideJson(r);
+    }
     const adBlockEnabled = configRead('enableAdBlock');
     const blockUpsells = configRead('enableBlockPremiumUpsells');
     const signinReminderEnabled = configRead('enableSigninReminder');
@@ -673,12 +748,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   }
 }
 
-function processVideoItems(items, shouldAddPreviews) {
+function processVideoItems(items, shouldHandlePreviews) {
   deArrowify(items);
   hqify(items);
   addLongPress(items);
-  if (shouldAddPreviews) {
-    addPreviews(items);
+  if (shouldHandlePreviews || !configRead('enablePreviews') || configRead('enableTurboScrollMode')) {
+    handlePreviews(items);
   }
 }
 
@@ -686,7 +761,8 @@ function processShelves(shelves, shouldAddPreviews = true, adBlockEnabled = true
   if (!Array.isArray(shelves)) return shelves;
   const hideShorts = !configRead('enableShorts');
   const hideMostRelevant = configRead('hideSubscriptionsMostRelevant');
-  const disableEnlarging = configRead('disableEnlargingThumbnails');
+  const turbo = configRead('enableTurboScrollMode');
+  const disableEnlarging = turbo || configRead('disableEnlargingThumbnails');
   const enableShrinking = configRead('enableShrinkingThumbnails');
 
   const result = [];
@@ -751,15 +827,46 @@ function filterShorts(items) {
   );
 }
 
-function addPreviews(items) {
-  if (!configRead('enablePreviews')) return;
+function shallowCopyCommand(cmd) {
+  if (!cmd || typeof cmd !== 'object') return cmd;
+  const out = Object.assign({}, cmd);
+  if (cmd.watchEndpoint && typeof cmd.watchEndpoint === 'object') {
+    out.watchEndpoint = Object.assign({}, cmd.watchEndpoint);
+  }
+  return out;
+}
+
+function commandHasInlinePlayback(cmd) {
+  if (!cmd || typeof cmd !== 'object') return false;
+  if (cmd.startInlinePlaybackCommand) return true;
+  if (cmd.innertubeCommand?.startInlinePlaybackCommand) return true;
+  const cmds = cmd.commandExecutorCommand?.commands || cmd.innertubeCommand?.commandExecutorCommand?.commands;
+  return Array.isArray(cmds) && cmds.some(c => Boolean(c?.startInlinePlaybackCommand));
+}
+
+function handlePreviews(items) {
+  const enabled = Boolean(configRead('enablePreviews')) && !configRead('enableTurboScrollMode');
+  if (!enabled) {
+    for (const item of items) {
+      if (!item || typeof item !== 'object') continue;
+      if (item.tileRenderer?.onFocusCommand && commandHasInlinePlayback(item.tileRenderer.onFocusCommand)) {
+        delete item.tileRenderer.onFocusCommand;
+      }
+      const lockupCtx = item.lockupViewModel?.rendererContext?.commandContext;
+      if (lockupCtx?.onFocus && commandHasInlinePlayback(lockupCtx.onFocus)) {
+        delete lockupCtx.onFocus;
+      }
+    }
+    return;
+  }
+
   for (const item of items) {
     if (item.tileRenderer) {
       const watchEndpoint = item.tileRenderer.onSelectCommand;
       if (!watchEndpoint) continue;
       if (item.tileRenderer?.onFocusCommand?.playbackEndpoint) continue;
       if (item.tileRenderer?.onFocusCommand?.commandExecutorCommand) continue;
-      const copiedEndpoint = safeClone(watchEndpoint);
+      const copiedEndpoint = shallowCopyCommand(watchEndpoint);
       item.tileRenderer.onFocusCommand = {
         startInlinePlaybackCommand: {
           blockAdoption: true,
@@ -821,7 +928,7 @@ function deArrowify(items) {
 }
 
 function hqify(items) {
-  if (!configRead('enableHqThumbnails')) return;
+  if (!configRead('enableHqThumbnails') || configRead('enableTurboScrollMode')) return;
   for (const item of items) {
     if (!item.tileRenderer && !item.lockupViewModel) continue;
     if (item?.tileRenderer?.style !== 'TILE_STYLE_YTLR_DEFAULT' && item?.lockupViewModel?.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO') continue;
@@ -848,19 +955,54 @@ function hqify(items) {
   }
 }
 
+function createSlimQueueTile(item) {
+  if (!item || typeof item !== 'object') return item;
+  if (item.tileRenderer) {
+    const tr = item.tileRenderer;
+    return {
+      tileRenderer: {
+        style: tr.style,
+        contentId: tr.contentId,
+        header: tr.header ? { tileHeaderRenderer: tr.header.tileHeaderRenderer } : undefined,
+        metadata: tr.metadata ? { tileMetadataRenderer: tr.metadata.tileMetadataRenderer } : undefined,
+        onSelectCommand: shallowCopyCommand(tr.onSelectCommand)
+      }
+    };
+  }
+  if (item.lockupViewModel) {
+    const lvm = item.lockupViewModel;
+    return {
+      lockupViewModel: {
+        contentId: lvm.contentId,
+        contentType: lvm.contentType,
+        contentImage: lvm.contentImage,
+        metadata: lvm.metadata,
+        rendererContext: {
+          commandContext: {
+            onTap: lvm.rendererContext?.commandContext?.onTap
+              ? { innertubeCommand: shallowCopyCommand(lvm.rendererContext.commandContext.onTap.innertubeCommand) }
+              : undefined
+          }
+        }
+      }
+    };
+  }
+  return item;
+}
+
 function addLongPress(items) {
   for (const item of items) {
     if (!item.tileRenderer && !item.lockupViewModel) continue;
     if (item?.tileRenderer?.style !== 'TILE_STYLE_YTLR_DEFAULT' && item?.lockupViewModel?.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO') continue;
     if (item?.tileRenderer?.onLongPressCommand?.showMenuCommand?.menu?.menuRenderer?.items
       || item?.lockupViewModel?.rendererContext?.commandContext?.onLongPress?.innertubeCommand?.showMenuCommand?.menu?.menuRenderer?.items) {
-      const copiedItem = safeClone(item);
+      const slimItem = createSlimQueueTile(item);
       const button = MenuServiceItemRenderer(t('videoMenu.addToQueue'), {
         clickTrackingParams: null,
         playlistEditEndpoint: {
           customAction: {
             action: 'ADD_TO_QUEUE',
-            parameters: copiedItem
+            parameters: slimItem
           }
         }
       });
@@ -882,18 +1024,18 @@ function addLongPress(items) {
       !item.lockupViewModel?.contentImage?.thumbnailViewModel?.image?.sources) continue;
     if (!item?.tileRenderer?.onSelectCommand?.watchEndpoint &&
       !item?.lockupViewModel?.rendererContext?.commandContext?.onTap?.innertubeCommand?.watchEndpoint) continue;
-    const copiedItem = safeClone(item);
-    const subtitleNode = copiedItem?.tileRenderer ? copiedItem.tileRenderer.metadata?.tileMetadataRenderer?.lines?.[0]?.lineRenderer?.items?.[0]?.lineItemRenderer?.text :
-      copiedItem.lockupViewModel.metadata?.lockupMetadataViewModel?.metadata?.contentMetadataViewModel?.metadataRows?.[0]?.metadataParts?.[0]?.text?.content;
+    const slimItem = createSlimQueueTile(item);
+    const subtitleNode = slimItem?.tileRenderer ? slimItem.tileRenderer.metadata?.tileMetadataRenderer?.lines?.[0]?.lineRenderer?.items?.[0]?.lineItemRenderer?.text :
+      slimItem.lockupViewModel.metadata?.lockupMetadataViewModel?.metadata?.contentMetadataViewModel?.metadataRows?.[0]?.metadataParts?.[0]?.text?.content;
     if (!subtitleNode) continue;
     const subtitle = subtitleNode;
     const data = longPressData({
-      videoId: copiedItem?.tileRenderer?.contentId || copiedItem?.lockupViewModel?.contentId,
-      thumbnails: copiedItem?.tileRenderer?.header?.tileHeaderRenderer?.thumbnail?.thumbnails || copiedItem?.lockupViewModel?.contentImage?.thumbnailViewModel?.image?.sources,
-      title: copiedItem?.tileRenderer?.metadata?.tileMetadataRenderer?.title?.simpleText || copiedItem?.lockupViewModel?.metadata?.lockupMetadataViewModel?.title?.content,
+      videoId: slimItem?.tileRenderer?.contentId || slimItem?.lockupViewModel?.contentId,
+      thumbnails: slimItem?.tileRenderer?.header?.tileHeaderRenderer?.thumbnail?.thumbnails || slimItem?.lockupViewModel?.contentImage?.thumbnailViewModel?.image?.sources,
+      title: slimItem?.tileRenderer?.metadata?.tileMetadataRenderer?.title?.simpleText || slimItem?.lockupViewModel?.metadata?.lockupMetadataViewModel?.title?.content,
       subtitle: subtitle.length && subtitle.length > 0 ? subtitle : subtitle.runs ? subtitle.runs[0].text : subtitle.simpleText,
-      watchEndpointData: copiedItem?.tileRenderer?.onSelectCommand?.watchEndpoint || copiedItem?.lockupViewModel?.rendererContext?.commandContext?.onTap?.innertubeCommand?.watchEndpoint,
-      item: copiedItem
+      watchEndpointData: slimItem?.tileRenderer?.onSelectCommand?.watchEndpoint || slimItem?.lockupViewModel?.rendererContext?.commandContext?.onTap?.innertubeCommand?.watchEndpoint,
+      item: slimItem
     });
     restoreFeedbackMenuItems(item, data.showMenuCommand.menu.menuRenderer.items);
     addBlockChannelMenuItem(item, data.showMenuCommand.menu.menuRenderer.items);
