@@ -4,14 +4,6 @@
     ],
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "Sosiaalisen median linkit",
-                "qrCodeScanMessage": "Voit vierailla sivulla {{name}} skannaamalla alla olevan QR-koodin.",
-                "announcements": "Announcements",
-                "group": "Group",
-                "website": "Website",
-                "githubSponsors": "GitHub Sponsors"
-            },
             "adBlock": "Mainosten esto",
             "sponsorblock": {
                 "title": "SponsorBlock-asetukset",
@@ -59,7 +51,7 @@
                     "longPress": "Ota pitkän painalluksen toiminnot käyttöön",
                     "shorts": "Ota Shorts käyttöön",
                     "videoPreviews": "Ota videon esikatselut käyttöön",
-                    "ttWelcomeMsg": "Näytä TT-tervetuloviesti",
+                    "ttWelcomeMsg": "Näytä TizenTubeX-tervetuloviesti",
                     "guestSignInReminder": "Näytä vieraskirjautumisen muistutus",
                     "reloadHomeOnStartup": "Lataa etusivu uudelleen käynnistyksessä"
                 }
@@ -236,24 +228,12 @@
         },
         "ttSettings": {
             "title": "TizenTubeX-asetukset",
-            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "madeByText": "TizenTubeX by REFFIXX",
             "summary": "Avaa TizenTubeX-asetukset"
-        },
-        "supportTT": {
-            "title": "Tue TizenTubea",
-            "subtitle": "❤️ Tue TizenTubea ja sen kehitystä",
-            "content": {
-                "1": "Jos pidät TizenTuben käytöstä ja haluat tukea sen kehitystä, harkitse seuraavaa:",
-                "2": "1. Anna GitHub-repositorioon tähti, jotta sen näkyvyys kasvaa.",
-                "3": "2. Jaa TizenTubea muille.",
-                "4": "Jos haluat tukea taloudellisesti, harkitse lahjoittamista:",
-                "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (mieluiten)",
-                "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {
-        "title": "Tervetuloa TizenTubeen",
+        "title": "Tervetuloa TizenTubeX",
         "subtitle": "Siirry asetuksiin ja avaa TizenTubeX-asetukset."
     },
     "sponsorblock": {

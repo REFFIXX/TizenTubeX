@@ -556,3 +556,135 @@ test('12. Response.prototype.json hook, BADGE_STYLE_TYPE_AD, and enforcement/adB
   assert.equal(items.length, 1);
   assert.equal(items[0].tileRenderer.contentId, 'realVid1');
 });
+
+test('13. Idempotent settings/popup patching and strict TizenTubeX branding in bundle', async () => {
+  const { ctx } = createUserScriptSandbox();
+
+  // Trigger a Response.json() on a YouTube settings object with a second JSON.parse pass
+  const settingsObj = {
+    title: { runs: [{ text: 'Settings' }] },
+    items: [{ settingCategoryCollectionRenderer: { categoryId: 'existing_cat', items: [] } }]
+  };
+  const outSettings = ctx.JSON.parse(JSON.stringify(settingsObj));
+  const outSettingsAgain = await (new ctx.Response(outSettings)).json();
+  const ttxCats = outSettingsAgain.items.filter(i => i?.settingCategoryCollectionRenderer?.categoryId === 'tizentube_category');
+  assert.equal(ttxCats.length, 1, 'TizenTubeX Settings category must appear exactly once');
+
+  // Verify bundled patchResolveCommand never duplicates playback-settings popup items when invoked twice
+  const userScriptCode = fs.readFileSync(userScriptPath, 'utf8');
+  const intervalCallbacks = [];
+  const doc2 = {
+    readyState: 'complete',
+    head: { appendChild: () => {} },
+    documentElement: { appendChild: () => {} },
+    body: { classList: { contains: () => false, remove: () => {} }, appendChild: () => {} },
+    createElement: (tag) => ({
+      tagName: tag.toUpperCase(),
+      style: { setProperty: () => {} },
+      classList: { add: () => {}, remove: () => {}, contains: () => false },
+      setAttribute: () => {},
+      appendChild: () => {},
+      addEventListener: () => {},
+      querySelector: () => ({ value: '', addEventListener: () => {} }),
+      focus: () => {},
+      blur: () => {}
+    }),
+    getElementById: () => null,
+    querySelector: (sel) => (sel === 'video' ? { duration: 100, currentTime: 0 } : null),
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    cookie: ''
+  };
+  const win2 = {
+    location: { hostname: 'www.youtube.com', hash: '#/', href: 'https://www.youtube.com/tv#/', origin: 'https://www.youtube.com', host: 'www.youtube.com', protocol: 'https:' },
+    localStorage: { getItem: () => null, setItem: () => {} },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => {},
+    CustomEvent: function (type, opts) { this.type = type; this.detail = opts?.detail; },
+    Event: function (type) { this.type = type; },
+    fetch: () => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }),
+    URL,
+    JSON: { parse: nativeJsonParse, stringify: nativeJsonStringify },
+    _yttv: {
+      main: {
+        instance: {
+          resolveCommand(c) { return c; }
+        }
+      }
+    },
+    Element: { prototype: { getBoundingClientRect: () => ({}), setAttribute: () => {} } },
+    HTMLElement: { prototype: {} },
+    HTMLImageElement: { prototype: {} },
+    HTMLScriptElement: { prototype: {} }
+  };
+  win2.window = win2;
+  win2.self = win2;
+  const ctx2 = vm.createContext({
+    window: win2,
+    self: win2,
+    document: doc2,
+    location: win2.location,
+    localStorage: win2.localStorage,
+    navigator: { userAgent: 'Mozilla/5.0', language: 'en-US' },
+    Element: win2.Element,
+    HTMLElement: win2.HTMLElement,
+    Response: function (p) { this._payload = p; this.json = () => Promise.resolve(this._payload); },
+    console,
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    setInterval: (fn) => { intervalCallbacks.push(fn); return intervalCallbacks.length; },
+    clearInterval: () => {},
+    fetch: win2.fetch,
+    URL,
+    CustomEvent: win2.CustomEvent,
+    Event: win2.Event,
+    WeakSet, Map, Set, Promise, Object, Array, JSON: win2.JSON, Math, Date, RegExp, Number, String, Boolean, Error, parseInt, parseFloat, isFinite, encodeURIComponent
+  });
+  vm.runInContext(userScriptCode, ctx2, { filename: 'dist/userScript.js' });
+  intervalCallbacks.forEach(fn => { try { fn(); } catch (_) {} });
+  assert.equal(Boolean(win2._yttv.main.instance.resolveCommand.isPatchedByTizenTubeX), true);
+
+  const popupCmd = {
+    openPopupAction: {
+      uniqueId: 'playback-settings',
+      popup: {
+        overlaySectionRenderer: {
+          overlay: {
+            overlayTwoPanelRenderer: {
+              actionPanel: {
+                overlayPanelRenderer: {
+                  content: {
+                    overlayPanelItemListRenderer: {
+                      items: [
+                        { compactLinkRenderer: { icon: { iconType: 'SLOW_MOTION_VIDEO' }, subtitle: { simpleText: '1x' } } },
+                        { compactLinkRenderer: { title: { simpleText: 'Quality' } } },
+                        { compactLinkRenderer: { title: { simpleText: 'Captions' } } }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  };
+  win2._yttv.main.instance.resolveCommand(popupCmd);
+  win2._yttv.main.instance.resolveCommand(popupCmd);
+  const popupItems = popupCmd.openPopupAction.popup.overlaySectionRenderer.overlay.overlayTwoPanelRenderer.actionPanel.overlayPanelRenderer.content.overlayPanelItemListRenderer.items;
+  const countAction = (act) => popupItems.filter(it => it?.compactLinkRenderer?.serviceEndpoint?.commandExecutorCommand?.commands?.some(c => c?.customAction?.action === act)).length;
+  assert.equal(countAction('ENTER_MP'), 1, 'Mini Player must only be inserted once in playback popup');
+  assert.equal(countAction('SHARE'), 1, 'Share must only be inserted once in playback popup');
+  assert.equal(countAction('SCREEN_OFF'), 1, 'Screen Off must only be inserted once in playback popup');
+
+  // Verify TizenTubeX branding across bundle
+  assert.equal(userScriptCode.includes('TizenTubeX-indstillinger'), true);
+  assert.equal(userScriptCode.includes('TizenTubeX Settings'), true);
+  assert.equal(userScriptCode.includes('TizenTube-indstillinger'), false);
+  assert.equal(userScriptCode.includes('Støt TizenTube'), false);
+  assert.equal(userScriptCode.includes('Based on TizenTube'), false);
+  assert.equal(userScriptCode.includes('Baseret på TizenTube'), false);
+  assert.equal(userScriptCode.includes('Links til Sociale Medier'), false);
+});

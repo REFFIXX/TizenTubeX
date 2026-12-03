@@ -4,7 +4,7 @@
 
 const express = require('express');
 const app = express();
-const PORT = 8200;
+const PORT = 8210;
 const fetch = require('node-fetch');
 const cobaltSetup = require('./utils/cobaltSetup.js');
 const startServer = require('./utils/cobaltProxyServer.js');
@@ -19,9 +19,10 @@ const BACKUP_FILE_PATH = '/home/owner/share/tizentubex-settings-backup.json';
 const ALLOWED_CORS_ORIGINS = [
     'https://www.youtube.com',
     'https://youtube.com',
-    'http://localhost:8200',
-    'http://127.0.0.1:8200',
-    'http://127.0.0.2:8201'
+    'http://localhost:8210',
+    'http://127.0.0.1:8210',
+    'http://127.0.0.2:8211',
+    'http://127.0.0.1:8211'
 ];
 
 const ALLOWED_CORS_BYPASS_DOMAINS = [
@@ -69,7 +70,11 @@ function isAllowedCorsBypassUrl(rawUrl) {
     }
 }
 
-function readLocalUserScript() {
+let cachedUserScriptPath = null;
+let cachedUserScriptMtime = -1;
+let cachedUserScriptBody = '';
+
+function getLocalUserScript() {
     const candidates = [
         path.join(__dirname, 'userScript.js'),
         path.join(__dirname, '../dist/userScript.js'),
@@ -77,16 +82,23 @@ function readLocalUserScript() {
     ];
 
     for (let i = 0; i < candidates.length; i++) {
+        const candidate = candidates[i];
         try {
-            if (fs.existsSync(candidates[i])) {
-                return fs.readFileSync(candidates[i], 'utf8');
+            if (fs.existsSync(candidate)) {
+                const mtime = fs.statSync(candidate).mtimeMs;
+                if (candidate !== cachedUserScriptPath || mtime !== cachedUserScriptMtime) {
+                    cachedUserScriptBody = fs.readFileSync(candidate, 'utf8');
+                    cachedUserScriptPath = candidate;
+                    cachedUserScriptMtime = mtime;
+                }
+                return cachedUserScriptBody;
             }
         } catch (_) { }
     }
-    return '';
+    return cachedUserScriptBody;
 }
 
-const localUserScript = readLocalUserScript();
+getLocalUserScript();
 
 app.use((req, res, next) => {
     applyCorsHeaders(req, res);
@@ -99,7 +111,7 @@ app.use((req, res, next) => {
 app.get(USERSCRIPT_ROUTE, (req, res) => {
     res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-    res.send(localUserScript);
+    res.send(getLocalUserScript());
 });
 
 app.get('/__tizentubex__/backup', (req, res) => {
@@ -267,11 +279,13 @@ app.all('*', (req, res) => {
                 return response.text().then((text) => {
                     if (req.url.indexOf('/tv') === 0 && req.url.indexOf('/tv_config') === -1 && contentType.indexOf('text/html') !== -1) {
                         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-                        const scriptTag = `<script src="http://localhost:${PORT}${USERSCRIPT_ROUTE}"></script>`;
-                        if (/<head(\s[^>]*)?>/i.test(text)) {
-                            text = text.replace(/<head(\s[^>]*)?>/i, '$&' + scriptTag);
-                        } else {
-                            text += scriptTag;
+                        if (text.indexOf(USERSCRIPT_ROUTE) === -1) {
+                            const scriptTag = `<script src="http://localhost:${PORT}${USERSCRIPT_ROUTE}?v=${Math.floor(cachedUserScriptMtime || Date.now())}"></script>`;
+                            if (/<head(\s[^>]*)?>/i.test(text)) {
+                                text = text.replace(/<head(\s[^>]*)?>/i, '$&' + scriptTag);
+                            } else {
+                                text += scriptTag;
+                            }
                         }
                     }
 
@@ -331,7 +345,7 @@ const serviceHealth = {
     cobaltSetupOk: false,
     proxyReady: false,
     proxyHost: null,
-    proxyPort: 8201,
+    proxyPort: 8211,
     error: null,
     nodeVersion: process.version
 };

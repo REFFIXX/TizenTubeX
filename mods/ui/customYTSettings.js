@@ -2,6 +2,16 @@ import { SettingActionRenderer, SettingsCategory } from './ytUI.js';
 import { t } from 'i18next';
 
 function PatchSettings(settingsObject) {
+    if (!Array.isArray(settingsObject?.items)) return;
+
+    const alreadyPatched = settingsObject.items.some(item => {
+        const catId = item?.settingCategoryCollectionRenderer?.categoryId;
+        if (catId === 'tizentube_category') return true;
+        const inner = item?.settingCategoryCollectionRenderer?.items;
+        return Array.isArray(inner) && inner.some(sub => sub?.settingActionRenderer?.itemId === 'tizentube_open_action');
+    });
+    if (alreadyPatched) return;
+
     const tizentubeOpenAction = SettingActionRenderer(
         t('settings.ttSettings.title'),
         'tizentube_open_action',

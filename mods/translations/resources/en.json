@@ -7,14 +7,6 @@
     },
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "Social Media Links",
-                "qrCodeScanMessage": "You can visit the {{name}} page by scanning the QR code below.",
-                "announcements": "Announcements",
-                "group": "Group",
-                "website": "Website",
-                "githubSponsors": "GitHub Sponsors"
-            },
             "adBlock": "Ad Block",
             "sponsorblock": {
                 "title": "SponsorBlock Settings",
@@ -67,7 +59,7 @@
                     "longPress": "Enable Long Press Actions",
                     "shorts": "Enable Shorts",
                     "videoPreviews": "Enable Video Previews",
-                    "ttWelcomeMsg": "Show TT Welcome Message",
+                    "ttWelcomeMsg": "Show TizenTubeX Welcome Message",
                     "guestSignInReminder": "Show Guest Sign In Reminder",
                     "reloadHomeOnStartup": "Reload Home on Startup"
                 }
@@ -284,20 +276,8 @@
         },
         "ttSettings": {
             "title": "TizenTubeX Settings",
-            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "madeByText": "TizenTubeX by REFFIXX",
             "summary": "Open TizenTubeX Settings"
-        },
-        "supportTT": {
-            "title": "Support TizenTubeX",
-            "subtitle": "❤️ Show support for TizenTubeX and its development",
-            "content": {
-                "1": "If you enjoy using TizenTubeX and would like to support its development, consider the following:",
-                "2": "1. Star the GitHub repository to help increase its visibility.",
-                "3": "2. Share TizenTubeX with others.",
-                "4": "If you would like to contribute financially, consider donating:",
-                "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (preferably)",
-                "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {

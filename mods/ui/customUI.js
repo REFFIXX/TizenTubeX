@@ -18,6 +18,7 @@ function applyPatches() {
     }
 
     const origMethod = window._yttv[methods[0]];
+    if (origMethod.__ttxPatched) return;
 
     function YtlrPlayerActionsContainer() {
         const args = Array.prototype.slice.call(arguments);
@@ -179,6 +180,7 @@ function applyPatches() {
 
     if (configRead('enablePatchingVideoPlayer')) {
         YtlrPlayerActionsContainer.prototype = origMethod.prototype;
+        YtlrPlayerActionsContainer.__ttxPatched = true;
         window._yttv[methods[0]] = YtlrPlayerActionsContainer;
     }
 }

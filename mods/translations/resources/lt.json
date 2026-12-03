@@ -4,14 +4,6 @@
     ],
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "Socialinių tinklų nuorodos",
-                "qrCodeScanMessage": "Galite apsilankyti puslapyje „{{name}}“ nuskenavę žemiau pateiktą QR kodą.",
-                "announcements": "Announcements",
-                "group": "Group",
-                "website": "Website",
-                "githubSponsors": "GitHub Sponsors"
-            },
             "adBlock": "Reklamų blokavimas",
             "sponsorblock": {
                 "title": "„SponsorBlock“ nustatymai",
@@ -236,20 +228,8 @@
         },
         "ttSettings": {
             "title": "„TizenTubeX“ nustatymai",
-            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "madeByText": "TizenTubeX by REFFIXX",
             "summary": "Atidaryti „TizenTubeX“ nustatymus"
-        },
-        "supportTT": {
-            "title": "Paremkite „TizenTubeX“",
-            "subtitle": "❤️ Parodykite paramą „TizenTubeX“ ir jo vystymui",
-            "content": {
-                "1": "Jei jums patinka naudotis „TizenTubeX“ ir norėtumėte paremti projekto vystymą, apsvarstykite šias galimybes:",
-                "2": "1. Pažymėkite „GitHub“ saugyklą žvaigždute, kad padidintumėte jos matomumą.",
-                "3": "2. Pasidalinkite „TizenTubeX“ su kitais.",
-                "4": "Jei norite prisidėti finansiškai, apsvarstykite galimybę paaukoti:",
-                "5": "- „Buy Me A Coffee“: https://www.buymeacoffee.com/reisxd (pageidautina)",
-                "6": "- „GitHub Sponsors“: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {

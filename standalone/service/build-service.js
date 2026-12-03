@@ -91,5 +91,5 @@ if (process.argv[2] === 'remove-cobalt-flags') {
 } else if (process.argv[2] === 'set-cobalt-proxy') {
     const configXml = fs.readFileSync(path.join(__dirname, '../config.xml'), 'utf8');
     fs.writeFileSync(path.join(__dirname, '../config.xml.bak'), configXml);
-    fs.writeFileSync(path.join(__dirname, '../config.xml'), configXml.replace('http://127.0.0.2:8201', 'http://tizentube:8201'));
+    fs.writeFileSync(path.join(__dirname, '../config.xml'), configXml.replace('http://127.0.0.2:8211', 'http://tizentube:8211'));
 } else build();

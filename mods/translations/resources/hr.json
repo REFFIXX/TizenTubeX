@@ -4,14 +4,6 @@
     ],
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "Poveznice na društvene mreže",
-                "qrCodeScanMessage": "Stranicu {{name}} možete posjetiti skeniranjem QR koda ispod.",
-                "announcements": "Announcements",
-                "group": "Group",
-                "website": "Website",
-                "githubSponsors": "GitHub Sponsors"
-            },
             "adBlock": "Blokator oglasa",
             "sponsorblock": {
                 "title": "SponsorBlock postavke",
@@ -59,7 +51,7 @@
                     "longPress": "Omogući radnje na dugi pritisak",
                     "shorts": "Omogući Shorts videozapise",
                     "videoPreviews": "Omogući pregled videozapisa",
-                    "ttWelcomeMsg": "Prikaži TT poruku dobrodošlice",
+                    "ttWelcomeMsg": "Prikaži TizenTubeX poruku dobrodošlice",
                     "guestSignInReminder": "Prikaži podsjetnik za prijavu gosta",
                     "reloadHomeOnStartup": "Osvježi početnu stranicu pri pokretanju"
                 }
@@ -145,7 +137,7 @@
                     },
                     "launchToOnStartup": {
                         "title": "Početna stranica pri pokretanju",
-                        "subtitle": "Odaberite zadanu stranicu koja se otvara pri pokretanju TizenTubea"
+                        "subtitle": "Odaberite zadanu stranicu koja se otvara pri pokretanju TizenTubeX"
                     },
                     "sortSubscriptionsByAlphabet": "Poredaj pretplate abecedno",
                     "disableChannelsOnSidebar": "Onemogući kanale na bočnoj traci",
@@ -236,20 +228,8 @@
         },
         "ttSettings": {
             "title": "TizenTubeX postavke",
-            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "madeByText": "TizenTubeX by REFFIXX",
             "summary": "Otvori TizenTubeX postavke"
-        },
-        "supportTT": {
-            "title": "Podrži TizenTubeX",
-            "subtitle": "❤️ Podržite razvoj TizenTubea",
-            "content": {
-                "1": "Ako uživate u korištenju TizenTubea i želite podržati njegov razvoj, razmislite o sljedećem:",
-                "2": "1. Označite repozitorij zvjezdicom (Star) na GitHubu radi bolje vidljivosti.",
-                "3": "2. Podijelite TizenTubeX s drugima.",
-                "4": "Ako želite pridonijeti financijski, razmislite o donaciji:",
-                "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (preporučeno)",
-                "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {

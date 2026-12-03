@@ -291,3 +291,11 @@ test('Loopback address guard allows localhost/127.0.0.2 and rejects LAN IPs', ()
   assert.equal(startServer.isLoopbackAddress('192.168.1.50'), false);
   assert.equal(startServer.isLoopbackAddress('10.0.0.5'), false);
 });
+
+test('injectUserScriptTag is idempotent and appends cache-buster version when provided', () => {
+  const html = '<html><head><title>YouTube</title></head><body></body></html>';
+  const once = startServer.injectUserScriptTag(html, '12345');
+  assert.equal(once.includes('/__tizentubex__/userScript.js?v=12345'), true);
+  const twice = startServer.injectUserScriptTag(once, '12345');
+  assert.equal(twice, once, 'injectUserScriptTag must never double-inject userScript.js');
+});

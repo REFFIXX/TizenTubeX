@@ -4,14 +4,6 @@
     ],
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "tayqeq ghom",
-                "qrCodeScanMessage": "{{name}} mI' yIbej QR meryaq yImej.",
-                "announcements": "Announcements",
-                "group": "Group",
-                "website": "Website",
-                "githubSponsors": "GitHub Sponsors"
-            },
             "adBlock": "reH lI' vI'ogh",
             "sponsorblock": {
                 "title": "Sponsor ghompu' mev choHtaHghach",
@@ -59,7 +51,7 @@
                     "longPress": "nI' meryaq yIchu'",
                     "shorts": "Shorts video yIchu'",
                     "videoPreviews": "Video Previews yIchu'",
-                    "ttWelcomeMsg": "TT yI'el De' yIcha'",
+                    "ttWelcomeMsg": "TizenTubeX yI'el De' yIcha'",
                     "guestSignInReminder": "guest Sign In yImej",
                     "reloadHomeOnStartup": "Home yIchoH"
                 }
@@ -236,20 +228,8 @@
         },
         "ttSettings": {
             "title": "TizenTubeX choHtaHghach",
-            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "madeByText": "TizenTubeX by REFFIXX",
             "summary": "TizenTubeX choHtaHghach yIpoS"
-        },
-        "supportTT": {
-            "title": "TizenTubeX yIQah",
-            "subtitle": "❤️ TizenTubeX yIQah",
-            "content": {
-                "1": "TizenTubeX yIQah:",
-                "2": "1. GitHub Star yIchu'.",
-                "3": "2. TizenTubeX yIlatlh.",
-                "4": "Hvep yIQah:",
-                "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd",
-                "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {

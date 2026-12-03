@@ -74,8 +74,8 @@ var TARGET_APP_ID = "ttx2K8m4R9.TizenTubeX";
 var PKG_ID = tizen.application.getCurrentApplication().appInfo.packageId;
 var SERVICE_ID = PKG_ID + ".StarterService";
 var PING_URLS = [
-  "http://127.0.0.2:8201/__tizentubex__/ping",
-  "http://127.0.0.1:8201/__tizentubex__/ping"
+  "http://127.0.0.2:8211/__tizentubex__/ping",
+  "http://127.0.0.1:8211/__tizentubex__/ping"
 ];
 var MAX_WAIT_MS = 18000;
 var statusEl = document.getElementById("status");
@@ -139,7 +139,7 @@ function waitForProxy(startedAt, attempt, onReady) {
     })
     .catch(function () {
       if (Date.now() - startedAt > MAX_WAIT_MS) {
-        return showBlockedDiagnostic("Proxy service did not respond on :8201.");
+        return showBlockedDiagnostic("Proxy service did not respond on :8211.");
       }
       setTimeout(function () { waitForProxy(startedAt, attempt + 1, onReady); }, 250);
     });
@@ -165,7 +165,7 @@ function launchTizenTubeX() {
 function bootStarter() {
   setStatus("Starting proxy service…", false);
   startService(function () {
-    setStatus("Waiting for TizenTubeX proxy (:8201)…", false);
+    setStatus("Waiting for TizenTubeX proxy (:8211)…", false);
     waitForProxy(Date.now(), 0, launchTizenTubeX);
   });
 }

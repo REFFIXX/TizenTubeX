@@ -4,14 +4,6 @@
     ],
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "Посилання",
-                "qrCodeScanMessage": "Ви можете перейти на сторінку {{name}}, відсканувавши QR-код нижче.",
-                "announcements": "Оголошення",
-                "group": "Група",
-                "website": "Вебсайт",
-                "githubSponsors": "GitHub Sponsors"
-            },
             "adBlock": "Блокування реклами",
             "sponsorblock": {
                 "title": "Налаштування SponsorBlock",
@@ -236,20 +228,8 @@
         },
         "ttSettings": {
             "title": "Налаштування TizenTubeX",
-            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "madeByText": "TizenTubeX by REFFIXX",
             "summary": "Відкрити налаштування TizenTubeX"
-        },
-        "supportTT": {
-            "title": "Підтримати TizenTubeX",
-            "subtitle": "❤️ Підтримайте TizenTubeX та його розвиток",
-            "content": {
-                "1": "Якщо вам подобається користуватися TizenTubeX і ви хочете підтримати його розвиток, зверніть увагу на такі варіанти:",
-                "2": "1. Поставте зірку репозиторію на GitHub, щоб підвищити його видимість.",
-                "3": "2. Поділіться TizenTubeX з іншими.",
-                "4": "Якщо ви хочете фінансово підтримати проєкт, можете зробити донат:",
-                "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (бажано)",
-                "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {

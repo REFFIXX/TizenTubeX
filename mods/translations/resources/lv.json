@@ -4,14 +4,6 @@
     ],
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "Sociālo mēdiju saites",
-                "qrCodeScanMessage": "Jūs varat apmeklēt {{name}} lapu, noskenējot zemāk redzamo QR kodu.",
-                "announcements": "Announcements",
-                "group": "Group",
-                "website": "Website",
-                "githubSponsors": "GitHub Sponsors"
-            },
             "adBlock": "Reklāmu bloķētājs",
             "sponsorblock": {
                 "title": "SponsorBlock iestatījumi",
@@ -59,7 +51,7 @@
                     "longPress": "Iespējot garā nospiediena darbības",
                     "shorts": "Iespējot Shorts",
                     "videoPreviews": "Iespējot video priekšskatījumus",
-                    "ttWelcomeMsg": "Rādīt TT sveiciena ziņojumu",
+                    "ttWelcomeMsg": "Rādīt TizenTubeX sveiciena ziņojumu",
                     "guestSignInReminder": "Rādīt viesa pieteikšanās atgādinājumu",
                     "reloadHomeOnStartup": "Pārlādēt sākumlapu palaišanas brīdī"
                 }
@@ -236,20 +228,8 @@
         },
         "ttSettings": {
             "title": "TizenTubeX iestatījumi",
-            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "madeByText": "TizenTubeX by REFFIXX",
             "summary": "Atvērt TizenTubeX iestatījumus"
-        },
-        "supportTT": {
-            "title": "Atbalstīt TizenTubeX",
-            "subtitle": "❤️ Atbalstiet TizenTubeX un tā izstrādi",
-            "content": {
-                "1": "Ja jums patīk lietot TizenTubeX un vēlaties atbalstīt tā izstrādi, apsveriet sekojošo:",
-                "2": "1. Atzīmējiet GitHub repozitoriju ar zvaigznīti, lai palīdzētu uzlabot tā redzamību.",
-                "3": "2. Dalieties ar TizenTubeX ar citiem.",
-                "4": "Ja vēlaties sniegt finansiālu ieguldījumu, apsveriet ziedošanu:",
-                "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (ieteicams)",
-                "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {

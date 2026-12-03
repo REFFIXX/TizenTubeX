@@ -12,7 +12,7 @@ const forge = require('node-forge');
 const url = require('url');
 const dnsResolver = require('./dnsResolver.js');
 
-const proxyPort = 8201;
+const proxyPort = 8211;
 const USERSCRIPT_ROUTE = '/__tizentubex__/userScript.js';
 const PING_ROUTE = '/__tizentubex__/ping';
 const BACKUP_ROUTE = '/__tizentubex__/backup';
@@ -127,7 +127,11 @@ function createHostCertificate(hostname, caCertificate, caPrivateKey, nowMs) {
     };
 }
 
-function loadLocalUserScript() {
+let cachedScriptPath = null;
+let cachedScriptMtime = -1;
+let cachedScriptBody = '';
+
+function loadLocalUserScriptWithMeta() {
     const candidates = [
         path.join(__dirname, 'userScript.js'),
         path.join(__dirname, '../dist/userScript.js'),
@@ -135,14 +139,25 @@ function loadLocalUserScript() {
     ];
 
     for (let i = 0; i < candidates.length; i++) {
+        const candidate = candidates[i];
         try {
-            if (fs.existsSync(candidates[i])) {
-                return fs.readFileSync(candidates[i], 'utf8');
+            if (fs.existsSync(candidate)) {
+                const mtime = fs.statSync(candidate).mtimeMs;
+                if (candidate !== cachedScriptPath || mtime !== cachedScriptMtime) {
+                    cachedScriptBody = fs.readFileSync(candidate, 'utf8');
+                    cachedScriptPath = candidate;
+                    cachedScriptMtime = mtime;
+                }
+                return { body: cachedScriptBody, version: String(Math.floor(mtime || Date.now())) };
             }
         } catch (_) { }
     }
 
-    return '';
+    return { body: cachedScriptBody, version: '0' };
+}
+
+function loadLocalUserScript() {
+    return loadLocalUserScriptWithMeta().body;
 }
 
 function decompressBody(buffer, contentEncoding, callback) {
@@ -169,8 +184,13 @@ function stripConditionalRequestHeaders(headers) {
     return cleaned;
 }
 
-function injectUserScriptTag(html) {
-    const tag = `<script src="${USERSCRIPT_ROUTE}"></script>`;
+function injectUserScriptTag(html, cacheBust) {
+    if (typeof html !== 'string') return html;
+    if (html.indexOf(USERSCRIPT_ROUTE) !== -1) {
+        return html;
+    }
+    const suffix = cacheBust ? `?v=${encodeURIComponent(String(cacheBust))}` : '';
+    const tag = `<script src="${USERSCRIPT_ROUTE}${suffix}"></script>`;
     if (/<head(\s[^>]*)?>/i.test(html)) {
         return html.replace(/<head(\s[^>]*)?>/i, '$&' + tag);
     }
@@ -199,7 +219,13 @@ function startServer(options) {
         fs.readFileSync(caKeyPath, 'utf8')
     );
 
-    const localUserScript = opts.userScript !== undefined ? opts.userScript : loadLocalUserScript();
+    const getUserScriptInfo = () => {
+        if (opts.userScript !== undefined) {
+            return { body: opts.userScript || '', version: '' };
+        }
+        return loadLocalUserScriptWithMeta();
+    };
+    getUserScriptInfo();
     const memoryCerts = {};
 
     function getValidHostCertificate(hostname) {
@@ -339,7 +365,7 @@ function startServer(options) {
         }
 
         if (pathname === USERSCRIPT_ROUTE) {
-            const scriptBody = localUserScript || '';
+            const scriptBody = getUserScriptInfo().body || '';
             response.writeHead(200, {
                 'content-type': 'application/javascript; charset=utf-8',
                 'cache-control': 'no-store, no-cache, must-revalidate',
@@ -446,7 +472,7 @@ function startServer(options) {
                         ''
                     );
 
-                    body = injectUserScriptTag(body);
+                    body = injectUserScriptTag(body, getUserScriptInfo().version);
 
                     headers['cache-control'] = 'no-store, no-cache, must-revalidate';
                     headers['pragma'] = 'no-cache';

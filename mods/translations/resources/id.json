@@ -4,14 +4,6 @@
     ],
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "Tautan Media Sosial",
-                "qrCodeScanMessage": "Anda dapat mengunjungi halaman {{name}} dengan memindai kode QR di bawah ini.",
-                "announcements": "Announcements",
-                "group": "Group",
-                "website": "Website",
-                "githubSponsors": "GitHub Sponsors"
-            },
             "adBlock": "Pemblokir Iklan",
             "sponsorblock": {
                 "title": "Pengaturan SponsorBlock",
@@ -59,7 +51,7 @@
                     "longPress": "Aktifkan Aksi Tekan Lama",
                     "shorts": "Aktifkan Shorts",
                     "videoPreviews": "Aktifkan Pratinjau Video",
-                    "ttWelcomeMsg": "Tampilkan Pesan Selamat Datang TT",
+                    "ttWelcomeMsg": "Tampilkan Pesan Selamat Datang TizenTubeX",
                     "guestSignInReminder": "Tampilkan Pengingat Masuk Tamu",
                     "reloadHomeOnStartup": "Muat Ulang Beranda saat Startup"
                 }
@@ -236,20 +228,8 @@
         },
         "ttSettings": {
             "title": "Pengaturan TizenTubeX",
-            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "madeByText": "TizenTubeX by REFFIXX",
             "summary": "Buka Pengaturan TizenTubeX"
-        },
-        "supportTT": {
-            "title": "Dukung TizenTubeX",
-            "subtitle": "❤️ Tunjukkan dukungan untuk TizenTubeX dan pengembangannya",
-            "content": {
-                "1": "Jika Anda senang menggunakan TizenTubeX dan ingin mendukung pengembangannya, pertimbangkan hal berikut:",
-                "2": "1. Beri bintang pada repositori GitHub untuk membantu meningkatkan visibilitas.",
-                "3": "2. Bagikan TizenTubeX kepada orang lain.",
-                "4": "Jika Anda ingin berkontribusi secara finansial, pertimbangkan untuk berdonasi:",
-                "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (disarankan)",
-                "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {

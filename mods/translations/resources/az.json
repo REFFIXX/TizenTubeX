@@ -4,14 +4,6 @@
     ],
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "Sosial media keçidləri",
-                "qrCodeScanMessage": "Aşağıdakı QR kodunu oxudaraq {{name}} səhifəsinə keçə bilərsən.",
-                "announcements": "Elanlar",
-                "group": "Qrup",
-                "website": "Veb sayt",
-                "githubSponsors": "GitHub Sponsors"
-            },
             "adBlock": "Reklamların bloklanması",
             "sponsorblock": {
                 "title": "SponsorBlock parametrləri",
@@ -236,20 +228,8 @@
         },
         "ttSettings": {
             "title": "TizenTubeX parametrləri",
-            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "madeByText": "TizenTubeX by REFFIXX",
             "summary": "TizenTubeX parametrlərini aç"
-        },
-        "supportTT": {
-            "title": "TizenTubeX tətbiqinə dəstək ol",
-            "subtitle": "❤️ TizenTubeX tətbiqinə və inkişafına dəstək ol",
-            "content": {
-                "1": "TizenTubeX xoşuna gəlirsə və inkişafına dəstək olmaq istəyirsənsə, bunları edə bilərsən:",
-                "2": "1. Daha çox tanınması üçün GitHub repozitoriyasına ulduz ver.",
-                "3": "2. TizenTubeX tətbiqini başqaları ilə paylaş.",
-                "4": "Maddi dəstək üçün ianə edə bilərsən:",
-                "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (üstün tutulur)",
-                "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {

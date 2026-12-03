@@ -4,14 +4,6 @@
     ],
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "ソーシャルメディアのリンク",
-                "qrCodeScanMessage": "以下の QR コードをスキャンすると {{name}} のページにアクセスできます。",
-                "announcements": "お知らせ",
-                "group": "グループ",
-                "website": "ウェブサイト",
-                "githubSponsors": "GitHub Sponsors"
-            },
             "adBlock": "広告をブロックする",
             "sponsorblock": {
                 "title": "SponsorBlock の設定",
@@ -59,7 +51,7 @@
                     "longPress": "長押し時のアクションを有効にする",
                     "shorts": "ショートを有効にする",
                     "videoPreviews": "動画のプレビューを有効にする",
-                    "ttWelcomeMsg": "TT のようこそメッセージを表示する",
+                    "ttWelcomeMsg": "TizenTubeX のようこそメッセージを表示する",
                     "guestSignInReminder": "ゲストログインのリマインダーを表示する",
                     "reloadHomeOnStartup": "起動時にホームを再読み込みする"
                 }
@@ -236,20 +228,8 @@
         },
         "ttSettings": {
             "title": "TizenTubeX の設定",
-            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "madeByText": "TizenTubeX by REFFIXX",
             "summary": "TizenTubeX の設定を開きます"
-        },
-        "supportTT": {
-            "title": "TizenTubeX をサポート",
-            "subtitle": "❤️ TizenTubeX と開発をサポートしましょう",
-            "content": {
-                "1": "TizenTubeX を使用して気に入ったならば、以下をご検討ください:",
-                "2": "1. GitHub のリポジトリに Star を付けて、認知度の向上にご協力ください。",
-                "3": "2. TizenTubeX を他の人へ共有しましょう。",
-                "4": "金銭的なサポートをご希望の方は、寄付をご検討ください:",
-                "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (可能であれば)",
-                "6": "- GitHub Sponsors: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {

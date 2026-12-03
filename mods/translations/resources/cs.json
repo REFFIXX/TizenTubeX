@@ -4,14 +4,6 @@
     ],
     "settings": {
         "options": {
-            "socialMedia": {
-                "title": "Odkazy sociálních sítí",
-                "qrCodeScanMessage": "Můžete navštívit stránku {{name}} naskenováním QR kódu níže.",
-                "announcements": "Announcements",
-                "group": "Group",
-                "website": "Website",
-                "githubSponsors": "GitHub Sponsors"
-            },
             "adBlock": "Blokovač reklam",
             "sponsorblock": {
                 "title": "Nastavení SponsorBlock",
@@ -59,7 +51,7 @@
                     "longPress": "Povolit Akce Dlouhého Stisknutí",
                     "shorts": "Povolit Shorts",
                     "videoPreviews": "Povolit Náhledy Videí",
-                    "ttWelcomeMsg": "Zobrazovat Uvítací Zprávu TT",
+                    "ttWelcomeMsg": "Zobrazovat Uvítací Zprávu TizenTubeX",
                     "guestSignInReminder": "Zobrazovat Připomenutí Přihlášení Hosta",
                     "reloadHomeOnStartup": "Znovu Načíst Domovskou Stránku při Spuštění"
                 }
@@ -236,20 +228,8 @@
         },
         "ttSettings": {
             "title": "Nastavení TizenTubeX",
-            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "madeByText": "TizenTubeX by REFFIXX",
             "summary": "Otevřít TizenTubeX Nastavení"
-        },
-        "supportTT": {
-            "title": "Podpořte TizenTubeX",
-            "subtitle": "❤️ Vyjádřete podporu TizenTubeX a přispějte k jeho vývoji",
-            "content": {
-                "1": "Pokud se vám líbí TizenTubeX a chcete podpořit vývoj, zvažte následující:",
-                "2": "1. Dejte hvězdičku repozitáři na Githubu, aby se mu zvýšila viditelnost.",
-                "3": "2. Sdílejte TizenTubeX s ostatními.",
-                "4": "Pokud chcete přispět finančně, zvažte dar; přes:",
-                "5": "- Buy Me A Coffee: https://www.buymeacoffee.com/reisxd (preferováno)",
-                "6": "- Sponzoři GitHub: https://github.com/sponsors/reisxd"
-            }
         }
     },
     "welcomeMsg": {
