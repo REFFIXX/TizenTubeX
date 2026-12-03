@@ -22,7 +22,12 @@ jobs:
       - name: Determine release tag
         id: version
         run: |
-          TAG=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          TAG=""
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          fi
           if [ -z "$TAG" ]; then
             echo "No tags found; deriving from config.xml or fallback"
             if [ -f standalone/config.xml ]; then
@@ -37,6 +42,11 @@ jobs:
             fi
           fi
           echo "RELEASE_VERSION=$TAG" >> $GITHUB_ENV
+          if [[ "$TAG" == *-* ]]; then
+            echo "IS_PRERELEASE=true" >> $GITHUB_ENV
+          else
+            echo "IS_PRERELEASE=false" >> $GITHUB_ENV
+          fi
 
       - name: Build mods userscript
         working-directory: mods
@@ -68,6 +78,11 @@ jobs:
         run: |
           mkdir -p release
           tizenjs build . -t wgt -o release/TizenTubeXCobalt.wgt --author "${GITHUB_WORKSPACE}/TizenTube-author.p12" --authorPwd '${{ secrets.TIZEN_AUTHOR_KEY_PW }}' -p public --ignore node_modules,/.*\.wgt$/,/userwidget/,/release/,/starter/
+          if [ "${IS_PRERELEASE:-false}" = "true" ]; then
+            cp release/TizenTubeXCobalt.wgt release/latestbeta.wgt
+          else
+            cp release/TizenTubeXCobalt.wgt release/latest.wgt
+          fi
 
       - name: Build TizenTubeX Starter
         working-directory: standalone
@@ -111,5 +126,6 @@ jobs:
         with:
           tag_name: ${{ env.RELEASE_VERSION }}
           target_commitish: ${{ github.sha }}
+          prerelease: ${{ env.IS_PRERELEASE == 'true' }}
           files: |
             standalone/release/*
