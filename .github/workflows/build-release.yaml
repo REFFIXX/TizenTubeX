@@ -1,5 +1,4 @@
-name: Build TizenTube Standalone and Release
-
+name: Build TizenTubeX Standalone and Release
 
 on:
   push:
@@ -13,12 +12,13 @@ jobs:
       - name: Clone repo with full history and tags
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # fetch full history for tags
+          fetch-depth: 0
           fetch-tags: true
-      
+
       - name: Fetch tags (safety)
         run: |
           git fetch --tags --force --prune
+
       - name: Determine release tag
         id: version
         run: |
@@ -26,7 +26,6 @@ jobs:
           if [ -z "$TAG" ]; then
             echo "No tags found; deriving from config.xml or fallback"
             if [ -f standalone/config.xml ]; then
-              # Extract version from config.xml's version attribute
               CFG_VER=$(sed -n 's/.*version="\([^"]*\)".*/\1/p' standalone/config.xml | head -n1)
               if [ -n "$CFG_VER" ]; then
                 TAG=v$CFG_VER
@@ -39,56 +38,75 @@ jobs:
           fi
           echo "RELEASE_VERSION=$TAG" >> $GITHUB_ENV
 
+      - name: Build mods userscript
+        working-directory: mods
+        run: |
+          npm install
+          npm run build
+
       - name: Install modules, transpile service and build service for DIAL
         working-directory: service
         run: |
           npm install
           npx rollup -c rollup.config.js
 
-      - name: Install modules, transpile service and build service
+      - name: Install modules, transpile service and build standalone service
         working-directory: standalone/service
         run: |
           npm install
           npm install -g @vercel/ncc https://github.com/reisxd/tizen.js/tarball/main
           npm run build
+          cp ../../dist/userScript.js dist/userScript.js
+          cp ../../dist/service.js dist/dial-service.js
 
       - name: Prepare Tizen Certificate
         run: |
           echo "${{ secrets.TIZEN_AUTHOR_KEY }}" | base64 -d > "${GITHUB_WORKSPACE}/TizenTube-author.p12"
 
-      - name: Build TizenTube Cobalt
+      - name: Build TizenTubeX Cobalt
         working-directory: standalone
         run: |
-          mkdir release
-          tizenjs build . -t wgt -o release/TizenTubeCobalt.wgt --author "${GITHUB_WORKSPACE}/TizenTube-author.p12" --authorPwd '${{ secrets.TIZEN_AUTHOR_KEY_PW }}' -p public --ignore node_modules,/.*\.wgt$/,/userwidget/,/release/
+          mkdir -p release
+          tizenjs build . -t wgt -o release/TizenTubeXCobalt.wgt --author "${GITHUB_WORKSPACE}/TizenTube-author.p12" --authorPwd '${{ secrets.TIZEN_AUTHOR_KEY_PW }}' -p public --ignore node_modules,/.*\.wgt$/,/userwidget/,/release/,/starter/
 
-      - name: Change config.xml to use http://tizentube:8101 as the proxy server for Cobalt
+      - name: Build TizenTubeX Starter
+        working-directory: standalone
+        run: |
+          mkdir -p starter/service/dist
+          cp service/dist/index.js starter/service/dist/index.js
+          cp service/dist/userScript.js starter/service/dist/userScript.js
+          cp service/dist/dial-service.js starter/service/dist/dial-service.js
+          cp icon.png starter/icon.png
+          cd starter
+          tizenjs build . -t wgt -o ../release/TizenTubeXStarter.wgt --author "${GITHUB_WORKSPACE}/TizenTube-author.p12" --authorPwd '${{ secrets.TIZEN_AUTHOR_KEY_PW }}' -p public --ignore node_modules,/.*\.wgt$/
+
+      - name: Change config.xml to use http://tizentube:8201 as the proxy server for Cobalt
         working-directory: standalone/service
         run: |
           node build-service.js set-cobalt-proxy
 
-      - name: Build TizenTube Cobalt with http://tizentube:8101 as the proxy server
+      - name: Build TizenTubeX Cobalt with custom proxy address
         working-directory: standalone
         run: |
-          tizenjs build . -t wgt -o release/TizenTubeCobaltTizenTubeProxyAddress.wgt --author "${GITHUB_WORKSPACE}/TizenTube-author.p12" --authorPwd '${{ secrets.TIZEN_AUTHOR_KEY_PW }}' -p public --ignore node_modules,/.*\.wgt$/,/userwidget/,/release/
+          tizenjs build . -t wgt -o release/TizenTubeXCobaltCustomProxy.wgt --author "${GITHUB_WORKSPACE}/TizenTube-author.p12" --authorPwd '${{ secrets.TIZEN_AUTHOR_KEY_PW }}' -p public --ignore node_modules,/.*\.wgt$/,/userwidget/,/release/,/starter/
 
       - name: Remove Cobalt flags from config.xml for Old Tizen build
         working-directory: standalone/service
         run: |
           node build-service.js remove-cobalt-flags
 
-      - name: Build TizenTube For Old Tizen (without Cobalt)
+      - name: Build TizenTubeX For Old Tizen (without Cobalt)
         working-directory: standalone
         run: |
-          tizenjs build . -t wgt -o release/TizenTubeOld.wgt --author "${GITHUB_WORKSPACE}/TizenTube-author.p12" --authorPwd '${{ secrets.TIZEN_AUTHOR_KEY_PW }}' -p public --ignore node_modules,/.*\.wgt$/,/userwidget/,/release/
+          tizenjs build . -t wgt -o release/TizenTubeXOld.wgt --author "${GITHUB_WORKSPACE}/TizenTube-author.p12" --authorPwd '${{ secrets.TIZEN_AUTHOR_KEY_PW }}' -p public --ignore node_modules,/.*\.wgt$/,/userwidget/,/release/,/starter/
 
-      - name: Upload TizenTube package artifact for Old Tizen
+      - name: Upload TizenTubeX package artifacts
         uses: actions/upload-artifact@v4
         with:
-            name: app-${{ github.sha }}
-            path: standalone/release/*
-      
-      - name: Release TizenTube Build Results
+          name: app-${{ github.sha }}
+          path: standalone/release/*
+
+      - name: Release TizenTubeX Build Results
         uses: softprops/action-gh-release@v1
         with:
           tag_name: ${{ env.RELEASE_VERSION }}

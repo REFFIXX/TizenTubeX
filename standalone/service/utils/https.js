@@ -449,7 +449,27 @@ ClientRequest.prototype.connect = function () {
     var self = this;
     var hostname = this.options.hostname || this.options.host;
     var port = this.options.port || 443;
-    var tcp = net.connect(port, hostname);
+
+    if (typeof this.options.lookup === "function") {
+        this.options.lookup(hostname, { family: 4 }, function (lookupErr, resolvedHost) {
+            if (self.aborted) {
+                return;
+            }
+            if (lookupErr) {
+                self.fail(lookupErr);
+                return;
+            }
+            self.connectWithHost(resolvedHost || hostname, hostname, port);
+        });
+        return;
+    }
+
+    this.connectWithHost(hostname, hostname, port);
+};
+
+ClientRequest.prototype.connectWithHost = function (connectHost, serverHostname, port) {
+    var self = this;
+    var tcp = net.connect(port, connectHost);
     this.tcpSocket = tcp;
 
     tcp.setTimeout(15000, function () {
@@ -459,7 +479,7 @@ ClientRequest.prototype.connect = function () {
     tcp.once("connect", function () {
         var tlsOptions = {
             socket: tcp,
-            servername: self.options.servername || hostname,
+            servername: self.options.servername || serverHostname,
             rejectUnauthorized: self.options.rejectUnauthorized !== false,
         };
 

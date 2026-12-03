@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#19181A"/>
+      <stop offset="45%" stop-color="#221F22"/>
+      <stop offset="100%" stop-color="#2D2A2E"/>
+    </linearGradient>
+    <linearGradient id="spectrum" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FF6188"/>
+      <stop offset="25%" stop-color="#FC9867"/>
+      <stop offset="50%" stop-color="#FFD866"/>
+      <stop offset="75%" stop-color="#A9DC76"/>
+      <stop offset="100%" stop-color="#78DCE8"/>
+    </linearGradient>
+    <linearGradient id="playGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF6188"/>
+      <stop offset="50%" stop-color="#FFD866"/>
+      <stop offset="100%" stop-color="#78DCE8"/>
+    </linearGradient>
+    <linearGradient id="xGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF6188"/>
+      <stop offset="50%" stop-color="#AB9DF2"/>
+      <stop offset="100%" stop-color="#78DCE8"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1280" height="420" rx="28" fill="url(#bg)"/>
+  <rect x="2" y="2" width="1276" height="416" rx="26" fill="none" stroke="#403E41" stroke-width="2"/>
+
+  <!-- Subtle Glows -->
+  <circle cx="220" cy="210" r="185" fill="#FF6188" opacity="0.07"/>
+  <circle cx="1050" cy="120" r="170" fill="#AB9DF2" opacity="0.06"/>
+  <circle cx="900" cy="340" r="150" fill="#78DCE8" opacity="0.05"/>
+
+  <!-- Logo Mark -->
+  <g transform="translate(86, 82) scale(0.5)">
+    <rect x="16" y="16" width="480" height="480" rx="112" fill="#221F22" stroke="#5B595C" stroke-width="5"/>
+    <rect x="76" y="112" width="360" height="252" rx="44" fill="#2D2A2E" stroke="#5B595C" stroke-width="3"/>
+    <path d="M192 174 C192 162 205 155 215 161 L322 225 C332 231 332 245 322 251 L215 315 C205 321 192 314 192 302 Z" fill="url(#playGrad)"/>
+    <g transform="translate(352, 304)">
+      <circle cx="0" cy="0" r="64" fill="#221F22" stroke="#403E41" stroke-width="4"/>
+      <path d="M-24 -24 L24 24 M24 -24 L-24 24" stroke="url(#xGrad)" stroke-width="14" stroke-linecap="round"/>
+    </g>
+    <rect x="156" y="390" width="200" height="8" rx="4" fill="url(#playGrad)"/>
+  </g>
+
+  <!-- Title & Tagline -->
+  <text x="382" y="180" font-family="Segoe UI, Roboto, Inter, Arial, sans-serif" font-size="86" font-weight="800" fill="#FCFCFA" letter-spacing="-2">TizenTube<tspan fill="#FF6188">X</tspan></text>
+  <text x="385" y="236" font-family="Segoe UI, Roboto, Inter, Arial, sans-serif" font-size="25" font-weight="500" fill="#C1C0C0">Ad-free, SponsorBlock-powered 4K HDR YouTube for Samsung Tizen TVs</text>
+
+  <!-- Monokai Feature Pills -->
+  <g transform="translate(385, 278)" font-family="Segoe UI, Roboto, Arial, sans-serif" font-size="17" font-weight="600">
+    <rect x="0" y="0" width="188" height="40" rx="20" fill="#2D2A2E" stroke="#FF6188" stroke-width="1.5"/>
+    <text x="94" y="25" text-anchor="middle" fill="#FF6188">Zero Cold-Boot Ads</text>
+
+    <rect x="202" y="0" width="156" height="40" rx="20" fill="#2D2A2E" stroke="#FFD866" stroke-width="1.5"/>
+    <text x="280" y="25" text-anchor="middle" fill="#FFD866">4K HDR + Codec</text>
+
+    <rect x="372" y="0" width="148" height="40" rx="20" fill="#2D2A2E" stroke="#A9DC76" stroke-width="1.5"/>
+    <text x="446" y="25" text-anchor="middle" fill="#A9DC76">SponsorBlock</text>
+
+    <rect x="534" y="0" width="182" height="40" rx="20" fill="#2D2A2E" stroke="#78DCE8" stroke-width="1.5"/>
+    <text x="625" y="25" text-anchor="middle" fill="#78DCE8">Monokai Pro Dark</text>
+  </g>
+
+  <!-- Bottom Spectrum Line -->
+  <rect x="64" y="388" width="1152" height="5" rx="2.5" fill="url(#spectrum)"/>
+</svg>

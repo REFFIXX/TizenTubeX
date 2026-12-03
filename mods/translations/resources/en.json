@@ -46,6 +46,11 @@
             "misc": {
                 "title": "Miscellaneous Settings",
                 "options": {
+                    "blockPremiumUpsells": "Block YouTube Premium Upsells",
+                    "screensaverSuppression": "Keep TV Screen Awake During Playback",
+                    "resumeFix": "Always Resume From Last Watched Position",
+                    "hideSubscriptionsMostRelevant": "Hide 'Most relevant' Row on Subscriptions",
+                    "hideMembersOnlyVideos": "Hide Members-Only Videos",
                     "endScreenCards": "Hide End Screen Cards",
                     "youThereRenderer": "Enable 'Are you still watching?' Renderer",
                     "paidPromoOverlay": "Enable 'Includes paid promotion' Overlay",
@@ -103,13 +108,34 @@
                         "title": "Preferred Video Codec",
                         "subtitle": "Choose the preferred video codec for playback"
                     },
+                    "videoQualityPriority": {
+                        "title": "Resolution vs. Codec Priority",
+                        "subtitle": "Choose whether higher resolution (4K) or preferred codec wins when a codec tops out lower",
+                        "resolution": "Prefer Higher Resolution (Keep 4K)",
+                        "codec": "Prefer Selected Codec"
+                    },
+                    "enableHdr": "Allow HDR (turn off if HDR videos look too dark)",
+                    "preferSurroundAudio": "Prefer Multichannel Surround Audio (5.1 AC-3/EC-3)",
+                    "resetSpeedPerVideo": "Reset Playback Speed to 1x on Each Video",
+                    "holdToSpeed": {
+                        "title": "Hold OK Playback Speed",
+                        "subtitle": "Temporary speed while holding the OK button during playback",
+                        "off": "Off"
+                    },
+                    "seekInterval": {
+                        "title": "Seek Interval",
+                        "subtitle": "Seconds to seek when pressing Left/Right on the progress bar"
+                    },
                     "afr": "Auto Frame Rate",
                     "afrPauseDuration": {
                         "title": "Auto Frame Rate Pause Duration",
                         "subtitle": "Set the duration (in seconds) to pause video playback when adjusting frame rate"
                     },
                     "codecAny": "Any",
+                    "qualityBest": "Best Available",
                     "qualityAuto": "Auto",
+                    "playbackInfoHud": "Show Playback Info HUD",
+                    "returnYouTubeDislike": "Show Return YouTube Dislike Count",
                     "hideRelatedVideosPlayer": "Hide Related Videos"
                 }
             },
@@ -123,6 +149,7 @@
                 "title": "User Interface Settings",
                 "subtitle": "Customize the UI to your liking",
                 "options": {
+                    "monokaiTheme": "Monokai Pro Dark Theme",
                     "hideWatchedVideos": {
                         "title": "Hide Watched Videos",
                         "options": {
@@ -195,11 +222,29 @@
                             "enableClock": "Enable Clock",
                             "isClock12HourFormat": "Use 12-Hour Format for Clock",
                             "clockShowSeconds": "Show Seconds on Clock",
-                            "clockHideWhenVideoPlaying": "Hide Clock While Video is Playing"
+                            "clockHideWhenVideoPlaying": "Hide Clock While Video is Playing",
+                            "showVideoEndTime": "Show Video Finish Time (Ends HH:MM)"
                         }
                     },
+                    "enableSidebarRefreshButton": "Show Refresh Button in Sidebar",
                     "disableEnlargingThumbnails": "Disable Enlarged Thumbnails",
                     "enableShrinkingThumbnails": "Enable Shrinked Thumbnails"
+                }
+            },
+            "backup": {
+                "title": "Backup & Reset Settings",
+                "subtitle": "Save or restore TizenTubeX configuration on TV storage",
+                "save": {
+                    "title": "Save Settings Backup",
+                    "subtitle": "Store current TizenTubeX settings to /home/owner/share"
+                },
+                "restore": {
+                    "title": "Restore Settings Backup",
+                    "subtitle": "Load previously saved settings and reload"
+                },
+                "reset": {
+                    "title": "Reset All Settings to Defaults",
+                    "subtitle": "Restore default TizenTubeX settings and reload"
                 }
             },
             "updater": {
@@ -238,9 +283,9 @@
             }
         },
         "ttSettings": {
-            "title": "TizenTube Settings",
-            "madeByText": "Made by Reis Can (reisxd) with ❤️",
-            "summary": "Open TizenTube Settings"
+            "title": "TizenTubeX Settings",
+            "madeByText": "TizenTubeX by REFFIXX • Based on TizenTube by Reis Can",
+            "summary": "Open TizenTubeX Settings"
         },
         "supportTT": {
             "title": "Support TizenTube",
@@ -256,8 +301,8 @@
         }
     },
     "welcomeMsg": {
-        "title": "Welcome to TizenTube",
-        "subtitle": "Go to settings and click on TizenTube Settings for settings."
+        "title": "Welcome to TizenTubeX",
+        "subtitle": "Go to settings and click on TizenTubeX Settings to customize."
     },
     "sponsorblock": {
         "segments": {
@@ -324,6 +369,11 @@
         "videoAddedToQueue": "Video added to queue.",
         "videoQueueCleared": "Video queue cleared.",
         "feedbackSent": "Feedback sent.",
+        "backupSaved": "Settings backup saved.",
+        "backupFailed": "Failed to save settings backup.",
+        "backupRestored": "Settings restored. Reloading...",
+        "backupNotFound": "No saved settings backup found.",
+        "settingsReset": "Settings reset to defaults. Reloading...",
         "sidebarContentsUpdated": {
             "title": "Sidebar Contents Updated",
             "subtitle": "The sidebar contents have been updated."

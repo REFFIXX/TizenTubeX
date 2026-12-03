@@ -1,6 +1,24 @@
-import { configRead } from '../config.js';
+import { configRead, configWrite } from '../config.js';
 import { showModal, buttonItem, overlayPanelItemListRenderer } from './ytUI.js';
+import { onPlayer } from '../utils/Player.js';
 import { t } from 'i18next';
+
+let lastVideoId = null;
+
+onPlayer((player) => {
+    player.addEventListener('onStateChange', () => {
+        if (!configRead('resetSpeedPerVideo')) return;
+        const videoId = player.getVideoData?.()?.video_id;
+        if (videoId && videoId !== lastVideoId) {
+            lastVideoId = videoId;
+            if (configRead('videoSpeed') !== 1) {
+                configWrite('videoSpeed', 1);
+            }
+            const video = document.querySelector('video');
+            if (video) video.playbackRate = 1;
+        }
+    });
+});
 
 const interval = setInterval(() => {
     const videoElement = document.querySelector('video');
@@ -9,6 +27,7 @@ const interval = setInterval(() => {
         clearInterval(interval);
     }
 }, 1000);
+if (interval && typeof interval.unref === 'function') interval.unref();
 
 function execute_once_dom_loaded_speed() {
     document.querySelector('video').addEventListener('canplay', () => {

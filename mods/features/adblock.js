@@ -1,97 +1,346 @@
 import { configRead } from '../config.js';
-import Chapters from '../ui/chapters.js';
 import resolveCommand from '../resolveCommand.js';
 import { timelyAction, longPressData, MenuServiceItemRenderer, ShelfRenderer, TileRenderer, ButtonRenderer } from '../ui/ytUI.js';
 import { findFeedbackToken } from '../utils/innerTubeCalls.js';
 import { PatchSettings } from '../ui/customYTSettings.js';
+import { isHdrFormat } from './hdr.js';
 import { t } from 'i18next';
 
-/**
- * This is a minimal reimplementation of the following uBlock Origin rule:
- * https://github.com/uBlockOrigin/uAssets/blob/3497eebd440f4871830b9b45af0afc406c6eb593/filters/filters.txt#L116
- *
- * This in turn calls the following snippet:
- * https://github.com/gorhill/uBlock/blob/bfdc81e9e400f7b78b2abc97576c3d7bf3a11a0b/assets/resources/scriptlets.js#L365-L470
- *
- * Seems like for now dropping just the adPlacements is enough for YouTube TV
- */
 const origParse = JSON.parse;
-JSON.parse = function () {
-  const r = origParse.apply(this, arguments);
-  try {
-    const adBlockEnabled = configRead('enableAdBlock');
-    const signinReminderEnabled = configRead('enableSigninReminder');
+const origStringify = JSON.stringify;
 
-    if (r?.playbackContext?.contentPlaybackContext) {
-      // Handle inline playback without ads
-      console.log(r.playbackContext.contentPlaybackContext);
+function safeClone(obj) {
+  return origParse(origStringify(obj));
+}
+
+const DEARROW_CACHE_MAX = 500;
+const deArrowCache = new Map();
+const deArrowInFlight = new Map();
+
+function fetchDeArrowCached(videoID) {
+  if (deArrowCache.has(videoID)) {
+    return Promise.resolve(deArrowCache.get(videoID));
+  }
+  if (deArrowInFlight.has(videoID)) {
+    return deArrowInFlight.get(videoID);
+  }
+
+  const req = fetch(`https://sponsor.ajay.app/api/branding?videoID=${videoID}`)
+    .then(res => (res.ok ? res.json() : null))
+    .then(data => {
+      deArrowInFlight.delete(videoID);
+      if (data) {
+        if (deArrowCache.size >= DEARROW_CACHE_MAX) {
+          const oldestKey = deArrowCache.keys().next().value;
+          deArrowCache.delete(oldestKey);
+        }
+        deArrowCache.set(videoID, data);
+      }
+      return data;
+    })
+    .catch(() => {
+      deArrowInFlight.delete(videoID);
+      return null;
+    });
+
+  deArrowInFlight.set(videoID, req);
+  return req;
+}
+
+const AD_RENDERER_KEYS = [
+  'adSlotRenderer',
+  'promotedSparklesWebRenderer',
+  'promotedSparklesTextSearchRenderer',
+  'promotedVideoRenderer',
+  'compactPromotedVideoRenderer',
+  'compactPromotedItemRenderer',
+  'inFeedAdLayoutRenderer',
+  'brandVideoShelfRenderer',
+  'brandVideoSingletonRenderer',
+  'bannerPromoRenderer',
+  'statementBannerRenderer',
+  'playerLegacyDesktopWatchAdsRenderer',
+  'displayAdRenderer',
+  'searchPyvRenderer',
+  'tvMastheadRenderer',
+  'mastheadAdRenderer',
+  'actionCompanionAdRenderer',
+  'companionAdRenderer',
+  'linearAdSequenceRenderer',
+  'instreamVideoAdRenderer',
+  'videoDisplayFullButtonedAdRenderer',
+  'videoDisplayFullAdRenderer',
+  'adVideoRenderer',
+  'feedAdRenderer',
+  'sparkleAdRenderer',
+  'adBadgeRenderer'
+];
+
+const UPSELL_RENDERER_KEYS = [
+  'mealbarPromoRenderer',
+  'upsellDialogRenderer',
+  'primetimePromoRenderer',
+  'interstitialPodRenderer',
+  'commandWrapperPromoRenderer',
+  'offerModuleRenderer',
+  'unlimitedOfferModuleRenderer'
+];
+
+function isAdOrPromoItem(elm, adBlockEnabled, blockUpsells, signinReminderEnabled) {
+  if (!elm || typeof elm !== 'object') return false;
+
+  if (!signinReminderEnabled && (elm.feedNudgeRenderer || elm.alertWithActionsRenderer)) {
+    return true;
+  }
+
+  if (adBlockEnabled) {
+    for (let i = 0; i < AD_RENDERER_KEYS.length; i++) {
+      if (elm[AD_RENDERER_KEYS[i]]) return true;
     }
-
-    if (r.adPlacements && adBlockEnabled) {
-      r.adPlacements = [];
+    const tileBadges = elm.tileRenderer?.metadata?.tileMetadataRenderer?.badges;
+    if (Array.isArray(tileBadges)) {
+      for (let i = 0; i < tileBadges.length; i++) {
+        if (tileBadges[i]?.metadataBadgeRenderer?.style === 'BADGE_STYLE_TYPE_AD') {
+          return true;
+        }
+      }
     }
-
-    // Also set playerAds to false, just incase.
-    if (r.playerAds && adBlockEnabled) {
-      r.playerAds = false;
+    if (elm.itemSectionRenderer && Array.isArray(elm.itemSectionRenderer.contents) && elm.itemSectionRenderer.contents.length > 0) {
+      const hasOnlyAds = elm.itemSectionRenderer.contents.every(c => isAdOrPromoItem(c, true, blockUpsells, signinReminderEnabled));
+      if (hasOnlyAds) return true;
     }
-
-    // Also set adSlots to an empty array, emptying only the adPlacements won't work.
-    if (r.adSlots && adBlockEnabled) {
-      r.adSlots = [];
+    if (elm.richItemRenderer?.content && isAdOrPromoItem(elm.richItemRenderer.content, true, blockUpsells, signinReminderEnabled)) {
+      return true;
     }
+  }
 
-    if (r.paidContentOverlay && !configRead('enablePaidPromotionOverlay')) {
-      r.paidContentOverlay = null;
+  if (blockUpsells) {
+    for (let i = 0; i < UPSELL_RENDERER_KEYS.length; i++) {
+      if (elm[UPSELL_RENDERER_KEYS[i]]) return true;
     }
+    if (elm.dismissableDialogRenderer && (elm.dismissableDialogRenderer.dialogMessages || elm.dismissableDialogRenderer.metadata)) {
+      const rawText = origStringify(elm.dismissableDialogRenderer).toLowerCase();
+      if (rawText.includes('premium') || rawText.includes('trial') || rawText.includes('ad-free')) {
+        return true;
+      }
+    }
+  }
 
-    if (r?.streamingData?.adaptiveFormats && configRead('preferredVideoCodec') !== 'any') {
-      const preferredCodec = configRead('preferredVideoCodec');
-      const hasPreferredCodec = r.streamingData.adaptiveFormats.find(format => format.mimeType.includes(preferredCodec));
-      if (hasPreferredCodec) {
-        r.streamingData.adaptiveFormats = r.streamingData.adaptiveFormats.filter(format => {
-          if (format.mimeType.startsWith('audio/')) return true;
-          return format.mimeType.includes(preferredCodec);
-        });
+  return false;
+}
+
+function stripPlayerAds(target, adBlockEnabled, blockUpsells, preferredCodec) {
+  if (!target || typeof target !== 'object') return;
+
+  if (adBlockEnabled) {
+    if (target.adPlacements) target.adPlacements = [];
+    if (target.playerAds) target.playerAds = false;
+    if (target.adSlots) target.adSlots = [];
+    if (target.adBreakHeartbeatParams) delete target.adBreakHeartbeatParams;
+    if (target.adBreakParams) delete target.adBreakParams;
+    if (target.adNextParams) delete target.adNextParams;
+    if (target.enforcementMessageViewModel) delete target.enforcementMessageViewModel;
+    if (target.auxiliaryUi?.messageRenderers?.bkaEnforcementMessageViewModel) {
+      delete target.auxiliaryUi.messageRenderers.bkaEnforcementMessageViewModel;
+    }
+  }
+
+  if (blockUpsells) {
+    if (target.auxiliaryUi?.messageRenderers?.upsellDialogRenderer) {
+      delete target.auxiliaryUi.messageRenderers.upsellDialogRenderer;
+    }
+    if (target.overlay?.mealbarPromoRenderer) {
+      delete target.overlay.mealbarPromoRenderer;
+    }
+  }
+
+  if (target.paidContentOverlay && !configRead('enablePaidPromotionOverlay')) {
+    target.paidContentOverlay = null;
+  }
+
+  if (target?.streamingData?.adaptiveFormats) {
+    let videoFormats = [];
+    let audioFormats = [];
+    for (let i = 0; i < target.streamingData.adaptiveFormats.length; i++) {
+      const fmt = target.streamingData.adaptiveFormats[i];
+      if (fmt?.mimeType && fmt.mimeType.startsWith('audio/')) {
+        audioFormats.push(fmt);
+      } else if (fmt) {
+        videoFormats.push(fmt);
       }
     }
 
-    // Drop "masthead" ad from home screen
+    if (!configRead('enableHdr')) {
+      const sdrFormats = videoFormats.filter(fmt => !isHdrFormat(fmt));
+      if (sdrFormats.length > 0) {
+        videoFormats = sdrFormats;
+      }
+    }
+
+    if (preferredCodec && preferredCodec !== 'any') {
+      const codecVideos = videoFormats.filter(fmt => fmt.mimeType && fmt.mimeType.includes(preferredCodec));
+      if (codecVideos.length > 0) {
+        const priority = configRead('videoQualityPriority') || 'resolution';
+        if (priority === 'codec') {
+          videoFormats = codecVideos;
+        } else {
+          const maxVideoHeight = videoFormats.reduce((m, f) => Math.max(m, f.height || 0), 0);
+          const maxCodecHeight = codecVideos.reduce((m, f) => Math.max(m, f.height || 0), 0);
+          const prefQual = configRead('preferredVideoQuality');
+          const targetHeight = (prefQual && prefQual !== 'auto' && prefQual !== 'best') ? (parseInt(String(prefQual), 10) || 0) : 0;
+          const effectiveTargetHeight = targetHeight > 0 ? Math.min(targetHeight, maxVideoHeight) : maxVideoHeight;
+          if (maxCodecHeight >= effectiveTargetHeight) {
+            videoFormats = codecVideos;
+          }
+        }
+      }
+    }
+
+    if (configRead('preferSurroundAudio')) {
+      const surroundAudio = audioFormats.filter(
+        fmt => (fmt.audioChannels && fmt.audioChannels > 2) || /ac-?3|ec-?3/i.test(fmt.mimeType || '')
+      );
+      if (surroundAudio.length > 0) {
+        audioFormats = surroundAudio;
+      }
+    }
+
+    target.streamingData.adaptiveFormats = videoFormats.concat(audioFormats);
+  }
+}
+
+function isMembersOnlyItem(item) {
+  if (!item || typeof item !== 'object') return false;
+  const tileBadges = item.tileRenderer?.metadata?.tileMetadataRenderer?.badges;
+  if (Array.isArray(tileBadges)) {
+    for (const b of tileBadges) {
+      const style = b?.metadataBadgeRenderer?.style || '';
+      const label = b?.metadataBadgeRenderer?.label || '';
+      if (style === 'BADGE_STYLE_TYPE_MEMBERS_ONLY' || /members?\s*only/i.test(label)) return true;
+    }
+  }
+  const overlays = item.tileRenderer?.header?.tileHeaderRenderer?.thumbnailOverlays;
+  if (Array.isArray(overlays)) {
+    for (const ov of overlays) {
+      const text = ov?.thumbnailOverlayBottomPanelRenderer?.text?.simpleText || '';
+      if (/members?\s*only/i.test(text)) return true;
+    }
+  }
+  const lockupRows = item.lockupViewModel?.metadata?.lockupMetadataViewModel?.metadata?.contentMetadataViewModel?.metadataRows;
+  if (Array.isArray(lockupRows)) {
+    for (const row of lockupRows) {
+      for (const part of row?.metadataParts || []) {
+        const text = part?.text?.content || '';
+        if (/members?\s*only/i.test(text)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function getShelfTitle(shelfRenderer) {
+  const titleObj = shelfRenderer?.shelfHeaderRenderer?.title;
+  if (!titleObj) return '';
+  if (titleObj.simpleText) return titleObj.simpleText;
+  if (Array.isArray(titleObj.runs)) return titleObj.runs.map(r => r?.text || '').join('');
+  return '';
+}
+
+function filterItemsArray(items, adBlockEnabled, blockUpsells, signinReminderEnabled) {
+  if (!Array.isArray(items)) return items;
+  const hideMembersOnly = configRead('hideMembersOnlyVideos');
+  return items.filter(item => {
+    if (isAdOrPromoItem(item, adBlockEnabled, blockUpsells, signinReminderEnabled)) return false;
+    if (hideMembersOnly && isMembersOnlyItem(item)) return false;
+    return true;
+  });
+}
+
+function stripPopupActions(actions, blockUpsells) {
+  if (!Array.isArray(actions) || !blockUpsells) return actions;
+  return actions.filter(action => {
+    const popup = action?.openPopupAction?.popup;
+    if (!popup) return true;
+    for (let i = 0; i < UPSELL_RENDERER_KEYS.length; i++) {
+      if (popup[UPSELL_RENDERER_KEYS[i]]) return false;
+    }
+    return true;
+  });
+}
+
+function stripAdSlots(node, adBlockEnabled, blockUpsells, signinReminderEnabled, depth = 0) {
+  if (!node || typeof node !== 'object' || depth > 24) return;
+  if (Array.isArray(node)) {
+    for (let i = node.length - 1; i >= 0; i--) {
+      if (isAdOrPromoItem(node[i], adBlockEnabled, blockUpsells, signinReminderEnabled)) {
+        node.splice(i, 1);
+      } else {
+        stripAdSlots(node[i], adBlockEnabled, blockUpsells, signinReminderEnabled, depth + 1);
+      }
+    }
+  } else {
+    for (const key in node) {
+      if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
+      if (key === 'streamingData' || key === 'captions' || key === 'storyboards') continue;
+      stripAdSlots(node[key], adBlockEnabled, blockUpsells, signinReminderEnabled, depth + 1);
+    }
+  }
+}
+
+export function transformYouTubeJson(r) {
+  if (!r || typeof r !== 'object') return r;
+
+  try {
+    const adBlockEnabled = configRead('enableAdBlock');
+    const blockUpsells = configRead('enableBlockPremiumUpsells');
+    const signinReminderEnabled = configRead('enableSigninReminder');
+    const preferredCodec = configRead('preferredVideoCodec') || 'any';
+
+    stripPlayerAds(r, adBlockEnabled, blockUpsells, preferredCodec);
+    if (r.playerResponse) {
+      stripPlayerAds(r.playerResponse, adBlockEnabled, blockUpsells, preferredCodec);
+    }
+
+    if (r.onResponseReceivedActions) {
+      r.onResponseReceivedActions = stripPopupActions(r.onResponseReceivedActions, blockUpsells);
+    }
+    if (r.onResponseReceivedEndpoints) {
+      r.onResponseReceivedEndpoints = stripPopupActions(r.onResponseReceivedEndpoints, blockUpsells);
+    }
+
+    // Recursively strip ad/promo slots across continuation, refresh, and nested response payloads (#725 / PR #726)
+    if (adBlockEnabled || blockUpsells || !signinReminderEnabled) {
+      if (r.continuationContents) stripAdSlots(r.continuationContents, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      if (r.onResponseReceivedActions) stripAdSlots(r.onResponseReceivedActions, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      if (r.onResponseReceivedEndpoints) stripAdSlots(r.onResponseReceivedEndpoints, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      if (r.contents) stripAdSlots(r.contents, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      if (r.frameworkUpdates) stripAdSlots(r.frameworkUpdates, adBlockEnabled, blockUpsells, signinReminderEnabled);
+    }
+
+    // Home screen shelves
     if (
       r?.contents?.tvBrowseRenderer?.content?.tvSurfaceContentRenderer?.content
         ?.sectionListRenderer?.contents
     ) {
-      if (!signinReminderEnabled) {
-        r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents =
-          r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents.filter(
-            (elm) => !elm.feedNudgeRenderer
-          );
-      }
-
-      if (adBlockEnabled) {
-        r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents =
-          r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents.filter(
-            (elm) => !elm.adSlotRenderer
-          );
-
-        for (const shelve of r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents) {
-          if (shelve.shelfRenderer && shelve.shelfRenderer.content?.horizontalListRenderer?.items) {
-            shelve.shelfRenderer.content.horizontalListRenderer.items =
-              shelve.shelfRenderer.content.horizontalListRenderer.items.filter(
-                (item) => !item.adSlotRenderer
-              );
-          }
-        }
-      }
-
-      processShelves(r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents);
+      let contents = r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents;
+      contents = filterItemsArray(contents, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      contents = processShelves(contents, true, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents = contents;
     }
 
     if (
       r?.contents?.tvBrowseRenderer?.content?.tvSurfaceContentRenderer?.content
         ?.gridRenderer?.items
     ) {
-      addLongPress(r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.gridRenderer.items);
+      let gridItems = filterItemsArray(
+        r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.gridRenderer.items,
+        adBlockEnabled,
+        blockUpsells,
+        signinReminderEnabled
+      );
+      processVideoItems(gridItems, false);
+      gridItems = hideVideo(gridItems);
+      r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.gridRenderer.items = gridItems;
     }
 
     if (r.endscreen && configRead('enableHideEndScreenCards')) {
@@ -99,43 +348,46 @@ JSON.parse = function () {
     }
 
     if (r.messages && Array.isArray(r.messages) && !configRead('enableYouThereRenderer')) {
-      r.messages = r.messages.filter(
-        (msg) => !msg?.youThereRenderer
-      );
+      r.messages = r.messages.filter(msg => !msg?.youThereRenderer);
     }
 
     // Remove shorts ads
-    if (!Array.isArray(r) && r?.entries && adBlockEnabled) {
-      r.entries = r.entries?.filter(
-        (elm) => !elm?.command?.reelWatchEndpoint?.adClientParams?.isAd
+    if (!Array.isArray(r) && Array.isArray(r?.entries) && adBlockEnabled) {
+      r.entries = r.entries.filter(
+        elm => !elm?.command?.reelWatchEndpoint?.adClientParams?.isAd
       );
     }
 
     // Patch settings
-
     if (r?.title?.runs) {
       PatchSettings(r);
     }
 
-    // DeArrow Implementation. I think this is the best way to do it. (DOM manipulation would be a pain)
-
+    // Search / channel / browse sections
     if (r?.contents?.sectionListRenderer?.contents) {
-      processShelves(r.contents.sectionListRenderer.contents);
+      let contents = filterItemsArray(r.contents.sectionListRenderer.contents, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      contents = processShelves(contents, true, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      r.contents.sectionListRenderer.contents = contents;
     }
 
     if (r?.continuationContents?.sectionListContinuation?.contents) {
-      processShelves(r.continuationContents.sectionListContinuation.contents);
+      let contents = filterItemsArray(r.continuationContents.sectionListContinuation.contents, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      contents = processShelves(contents, true, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      r.continuationContents.sectionListContinuation.contents = contents;
     }
 
     if (r?.continuationContents?.horizontalListContinuation?.items) {
-      deArrowify(r.continuationContents.horizontalListContinuation.items);
-      hqify(r.continuationContents.horizontalListContinuation.items);
-      addLongPress(r.continuationContents.horizontalListContinuation.items);
-      r.continuationContents.horizontalListContinuation.items = hideVideo(r.continuationContents.horizontalListContinuation.items);
+      let items = filterItemsArray(r.continuationContents.horizontalListContinuation.items, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      processVideoItems(items, false);
+      items = hideVideo(items);
+      r.continuationContents.horizontalListContinuation.items = items;
     }
 
     if (r?.continuationContents?.gridContinuation?.items) {
-      addLongPress(r.continuationContents.gridContinuation.items);
+      let items = filterItemsArray(r.continuationContents.gridContinuation.items, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      processVideoItems(items, false);
+      items = hideVideo(items);
+      r.continuationContents.gridContinuation.items = items;
     }
 
     if (r?.contents?.tvBrowseRenderer?.content?.tvSecondaryNavRenderer?.sections) {
@@ -147,21 +399,23 @@ JSON.parse = function () {
           section.tabs.sort((a, b) => {
             if (a.tabRenderer.selected && !b.tabRenderer.selected) return -1;
             if (!a.tabRenderer.selected && b.tabRenderer.selected) return 1;
-            return a.tabRenderer.title.localeCompare(b.tabRenderer.title);
+            return (a.tabRenderer.title || '').localeCompare(b.tabRenderer.title || '');
           });
         }
 
         for (let j = 0; j < section.tabs.length; j++) {
           const tab = section.tabs[j];
-          const content = tab.tabRenderer.content?.tvSurfaceContentRenderer?.content;
+          const content = tab.tabRenderer?.content?.tvSurfaceContentRenderer?.content;
           if (content?.sectionListRenderer?.contents) {
-            const index = section.tabs.indexOf(tab);
-            const clone = content.sectionListRenderer.contents;
-            processShelves(clone);
-            section.tabs[index].tabRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents = clone;
+            let tabContents = filterItemsArray(content.sectionListRenderer.contents, adBlockEnabled, blockUpsells, signinReminderEnabled);
+            tabContents = processShelves(tabContents, true, adBlockEnabled, blockUpsells, signinReminderEnabled);
+            content.sectionListRenderer.contents = tabContents;
           }
           if (content?.gridRenderer?.items) {
-            addLongPress(content.gridRenderer.items);
+            let gridItems = filterItemsArray(content.gridRenderer.items, adBlockEnabled, blockUpsells, signinReminderEnabled);
+            processVideoItems(gridItems, false);
+            gridItems = hideVideo(gridItems);
+            content.gridRenderer.items = gridItems;
           }
         }
       }
@@ -169,17 +423,20 @@ JSON.parse = function () {
 
     if (r?.contents?.singleColumnWatchNextResults?.pivot?.sectionListRenderer) {
       if (configRead('hideRelatedVideosPlayer')) {
-        r.contents.singleColumnWatchNextResults.pivot.sectionListRenderer.contents = [{}]
-        r.contents.singleColumnWatchNextResults.pivot.sectionListRenderer.continuations = []
+        r.contents.singleColumnWatchNextResults.pivot.sectionListRenderer.contents = [{}];
+        r.contents.singleColumnWatchNextResults.pivot.sectionListRenderer.continuations = [];
+      } else {
+        let pivotContents = filterItemsArray(
+          r.contents.singleColumnWatchNextResults.pivot.sectionListRenderer.contents,
+          adBlockEnabled,
+          blockUpsells,
+          signinReminderEnabled
+        );
+        pivotContents = processShelves(pivotContents, false, adBlockEnabled, blockUpsells, signinReminderEnabled);
+        r.contents.singleColumnWatchNextResults.pivot.sectionListRenderer.contents = pivotContents;
       }
-      if (!signinReminderEnabled) {
-        r.contents.singleColumnWatchNextResults.pivot.sectionListRenderer.contents =
-          r.contents.singleColumnWatchNextResults.pivot.sectionListRenderer.contents.filter(
-            (elm) => !elm.alertWithActionsRenderer
-          );
-      }
-      processShelves(r.contents.singleColumnWatchNextResults.pivot.sectionListRenderer.contents, false);
-      if (window.queuedVideos.videos.length > 0) {
+
+      if (window.queuedVideos?.videos?.length > 0) {
         const queuedVideosClone = window.queuedVideos.videos.slice();
         queuedVideosClone.unshift(TileRenderer(
           t('player.queue.clear'),
@@ -188,43 +445,27 @@ JSON.parse = function () {
               action: 'CLEAR_QUEUE'
             }
           }));
+        const selectedIdx = queuedVideosClone.findIndex(v =>
+          (v.tileRenderer?.contentId || v.lockupViewModel?.contentId || v.contentId) === window.queuedVideos.lastVideoId
+        );
         r.contents.singleColumnWatchNextResults.pivot.sectionListRenderer.contents.unshift(ShelfRenderer(
           t('player.queue.title'),
           queuedVideosClone,
-          queuedVideosClone.findIndex(v => v.contentId === window.queuedVideos.lastVideoId) !== -1 ?
-            queuedVideosClone.findIndex(v => v.contentId === window.queuedVideos.lastVideoId)
-            : 0
+          selectedIdx !== -1 ? selectedIdx : 0
         ));
       }
     }
-    /*
-   
-    Chapters are disabled due to the API removing description data which was used to generate chapters
-   
-    if (r?.contents?.singleColumnWatchNextResults?.results?.results?.contents && configRead('enableChapters')) {
-      const chapterData = Chapters(r);
-      r.frameworkUpdates.entityBatchUpdate.mutations.push(chapterData);
-      resolveCommand({
-        "clickTrackingParams": "null",
-        "loadMarkersCommand": {
-          "visibleOnLoadKeys": [
-            chapterData.entityKey
-          ],
-          "entityKeys": [
-            chapterData.entityKey
-          ]
-        }
-      });
-    }*/
 
     // Manual SponsorBlock Skips
-
     if (r?.playerOverlays?.playerOverlayRenderer) {
       if (r.playerOverlays.playerOverlayRenderer.timelyActionRenderers) {
         r.playerOverlays.playerOverlayRenderer.timelyActionRenderers =
-          r.playerOverlays.playerOverlayRenderer.timelyActionRenderers.filter(a => a.timelyActionRenderer.type !== 'TIMELY_ACTION_TYPE_SHOPPING' &&
-            a.timelyActionRenderer.type !== 'TIMELY_ACTION_TYPE_NFL_WATERMARK');
-      } else r.playerOverlays.playerOverlayRenderer.timelyActionRenderers = [];
+          r.playerOverlays.playerOverlayRenderer.timelyActionRenderers.filter(a => a.timelyActionRenderer?.type !== 'TIMELY_ACTION_TYPE_SHOPPING' &&
+            a.timelyActionRenderer?.type !== 'TIMELY_ACTION_TYPE_NFL_WATERMARK');
+      } else {
+        r.playerOverlays.playerOverlayRenderer.timelyActionRenderers = [];
+      }
+
       if (configRead('sponsorBlockManualSkips').length > 0) {
         const manualSkippedSegments = configRead('sponsorBlockManualSkips');
         if (window?.sponsorblock?.segments) {
@@ -282,9 +523,9 @@ JSON.parse = function () {
 
     if (r?.contents?.tvBrowseRenderer?.content?.tvSurfaceContentRenderer?.header?.channelHeaderRenderer?.buttons) {
       let browseId = null;
-      const title = r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.header.channelHeaderRenderer.title.simpleText;
-      for (const service of r.responseContext.serviceTrackingParams) {
-        for (const param of service.params) {
+      const title = r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.header.channelHeaderRenderer.title?.simpleText;
+      for (const service of r.responseContext?.serviceTrackingParams || []) {
+        for (const param of service.params || []) {
           if (param.key === 'browse_id') {
             browseId = param.value;
             break;
@@ -293,84 +534,161 @@ JSON.parse = function () {
         if (browseId) break;
       }
 
-      const inSidebar = configRead('sidebarContentsOrder')?.some(orderItem =>
-        (typeof orderItem === 'object' ? orderItem.browseId : orderItem) === browseId);
+      if (browseId) {
+        const inSidebar = configRead('sidebarContentsOrder')?.some(orderItem =>
+          (typeof orderItem === 'object' ? orderItem.browseId : orderItem) === browseId);
 
-      r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.header.channelHeaderRenderer.buttons.push({
-        buttonRenderer: ButtonRenderer(
-          false,
-          inSidebar ? t('settings.options.uiSettings.options.sortSidebarContents.removeFromSidebar') : t('settings.options.uiSettings.options.sortSidebarContents.addToSidebar'),
-          inSidebar ? 'REMOVE' : 'ADD',
-          {
-            customAction: {
-              action: 'ADD_OR_REMOVE_CHANNEL_TO_SIDEBAR',
-              parameters: {
-                browseId,
-                title
+        r.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.header.channelHeaderRenderer.buttons.push({
+          buttonRenderer: ButtonRenderer(
+            false,
+            inSidebar ? t('settings.options.uiSettings.options.sortSidebarContents.removeFromSidebar') : t('settings.options.uiSettings.options.sortSidebarContents.addToSidebar'),
+            inSidebar ? 'REMOVE' : 'ADD',
+            {
+              customAction: {
+                action: 'ADD_OR_REMOVE_CHANNEL_TO_SIDEBAR',
+                parameters: {
+                  browseId,
+                  title
+                }
               }
             }
-          }
-        )
-      })
+          )
+        });
+      }
     }
   } catch (e) {
-    console.error('An error occured while processing the JSON:', e);
+    console.error('An error occurred while processing the JSON:', e);
   }
 
   return r;
+}
+
+JSON.parse = function () {
+  const r = origParse.apply(this, arguments);
+  return transformYouTubeJson(r);
 };
 
-// Fix playback issues
-
-const origStringify = JSON.stringify;
+// Fix playback issues without recursive JSON.parse
 JSON.stringify = function (value, replacer, space) {
-  if (value?.playbackContext?.contentPlaybackContext) {
-    const copiedValue = JSON.parse(origStringify(value));
-    if (!copiedValue.playbackContext.contentPlaybackContext.isInlinePlaybackNoAd) {
-      copiedValue.playbackContext.contentPlaybackContext.isInlinePlaybackNoAd = true;
-      return origStringify.call(this, copiedValue, replacer, space);
-    }
+  if (value?.playbackContext?.contentPlaybackContext && !value.playbackContext.contentPlaybackContext.isInlinePlaybackNoAd) {
+    const copiedValue = safeClone(value);
+    copiedValue.playbackContext.contentPlaybackContext.isInlinePlaybackNoAd = true;
+    return origStringify.call(this, copiedValue, replacer, space);
   }
   return origStringify.call(this, value, replacer, space);
 };
 
 window.JSON.stringify = JSON.stringify;
-
-// Patch JSON.parse to use the custom one
 window.JSON.parse = JSON.parse;
-for (const key in window._yttv) {
-  if (window._yttv[key] && window._yttv[key].JSON && window._yttv[key].JSON.parse) {
-    window._yttv[key].JSON.parse = JSON.parse;
+
+if (typeof Response !== 'undefined' && Response.prototype && typeof Response.prototype.json === 'function' && !Response.prototype.json.__ttxPatched) {
+  const origResponseJson = Response.prototype.json;
+  const wrappedResponseJson = function () {
+    return origResponseJson.apply(this, arguments).then(data => transformYouTubeJson(data));
+  };
+  wrappedResponseJson.__ttxPatched = true;
+  Response.prototype.json = wrappedResponseJson;
+}
+
+function sanitizeInitialGlobals() {
+  if (typeof window === 'undefined') return;
+  if (window.ytInitialData && typeof window.ytInitialData === 'object') {
+    transformYouTubeJson(window.ytInitialData);
+  }
+  if (window.ytInitialPlayerResponse && typeof window.ytInitialPlayerResponse === 'object') {
+    transformYouTubeJson(window.ytInitialPlayerResponse);
   }
 }
 
-
-function processShelves(shelves, shouldAddPreviews = true) {
-  for (const shelve of shelves) {
-    if (shelve.shelfRenderer) {
-      if (!shelve.shelfRenderer.tvhtml5Style) shelve.shelfRenderer.tvhtml5Style = { effects: {} };
-      if (configRead('disableEnlargingThumbnails')) shelve.shelfRenderer.tvhtml5Style.effects.enlarge = false;
-      if (configRead('enableShrinkingThumbnails')) shelve.shelfRenderer.tvhtml5Style.effects.shrink = true;
-      if (!shelve.shelfRenderer.content?.horizontalListRenderer?.items) continue;
-      deArrowify(shelve.shelfRenderer.content.horizontalListRenderer.items);
-      hqify(shelve.shelfRenderer.content.horizontalListRenderer.items);
-      addLongPress(shelve.shelfRenderer.content.horizontalListRenderer.items);
-      if (shouldAddPreviews) {
-        addPreviews(shelve.shelfRenderer.content.horizontalListRenderer.items);
-      }
-      shelve.shelfRenderer.content.horizontalListRenderer.items = hideVideo(shelve.shelfRenderer.content.horizontalListRenderer.items);
-      if (!configRead('enableShorts')) {
-        if (shelve.shelfRenderer.tvhtml5ShelfRendererType === 'TVHTML5_SHELF_RENDERER_TYPE_SHORTS') {
-          shelves.splice(shelves.indexOf(shelve), 1);
-          continue;
-        }
-        shelve.shelfRenderer.content.horizontalListRenderer.items = shelve.shelfRenderer.content.horizontalListRenderer.items.filter(item => item.tileRenderer?.tvhtml5ShelfRendererType !== 'TVHTML5_TILE_RENDERER_TYPE_SHORTS');
-        shelve.shelfRenderer.content.horizontalListRenderer.items = shelve.shelfRenderer.content.horizontalListRenderer.items.filter(item => item.lockupViewModel?.contentType !== 'LOCKUP_CONTENT_TYPE_SHORT');
-
-        shelve.shelfRenderer.content.horizontalListRenderer.items = shelve.shelfRenderer.content.horizontalListRenderer.items.filter(item => !item.tileRenderer?.onSelectCommand?.reelWatchEndpoint);
-      }
+function patchYttvJson() {
+  sanitizeInitialGlobals();
+  if (!window._yttv) return;
+  for (const key in window._yttv) {
+    if (window._yttv[key] && window._yttv[key].JSON && window._yttv[key].JSON.parse) {
+      window._yttv[key].JSON.parse = JSON.parse;
     }
   }
+}
+
+patchYttvJson();
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', patchYttvJson);
+  } else {
+    setTimeout(patchYttvJson, 500);
+  }
+}
+
+function processVideoItems(items, shouldAddPreviews) {
+  deArrowify(items);
+  hqify(items);
+  addLongPress(items);
+  if (shouldAddPreviews) {
+    addPreviews(items);
+  }
+}
+
+function processShelves(shelves, shouldAddPreviews = true, adBlockEnabled = true, blockUpsells = true, signinReminderEnabled = false) {
+  if (!Array.isArray(shelves)) return shelves;
+  const hideShorts = !configRead('enableShorts');
+  const hideMostRelevant = configRead('hideSubscriptionsMostRelevant');
+  const disableEnlarging = configRead('disableEnlargingThumbnails');
+  const enableShrinking = configRead('enableShrinkingThumbnails');
+
+  const result = [];
+  for (let i = 0; i < shelves.length; i++) {
+    const shelve = shelves[i];
+    if (!shelve) continue;
+
+    if (isAdOrPromoItem(shelve, adBlockEnabled, blockUpsells, signinReminderEnabled)) {
+      continue;
+    }
+
+    if (shelve.shelfRenderer) {
+      if (hideShorts && shelve.shelfRenderer.tvhtml5ShelfRendererType === 'TVHTML5_SHELF_RENDERER_TYPE_SHORTS') {
+        continue;
+      }
+      if (hideMostRelevant && /^most relevant$/i.test(getShelfTitle(shelve.shelfRenderer).trim())) {
+        continue;
+      }
+
+      if (!shelve.shelfRenderer.tvhtml5Style) shelve.shelfRenderer.tvhtml5Style = { effects: {} };
+      if (!shelve.shelfRenderer.tvhtml5Style.effects) shelve.shelfRenderer.tvhtml5Style.effects = {};
+      if (disableEnlarging) shelve.shelfRenderer.tvhtml5Style.effects.enlarge = false;
+      if (enableShrinking) shelve.shelfRenderer.tvhtml5Style.effects.shrink = true;
+
+      if (shelve.shelfRenderer.content?.horizontalListRenderer?.items) {
+        let items = filterItemsArray(shelve.shelfRenderer.content.horizontalListRenderer.items, adBlockEnabled, blockUpsells, signinReminderEnabled);
+        if (hideShorts) {
+          items = filterShorts(items);
+        }
+        processVideoItems(items, shouldAddPreviews);
+        items = hideVideo(items);
+        shelve.shelfRenderer.content.horizontalListRenderer.items = items;
+      }
+
+      if (shelve.shelfRenderer.content?.gridRenderer?.items) {
+        let gridItems = filterItemsArray(shelve.shelfRenderer.content.gridRenderer.items, adBlockEnabled, blockUpsells, signinReminderEnabled);
+        if (hideShorts) {
+          gridItems = filterShorts(gridItems);
+        }
+        processVideoItems(gridItems, shouldAddPreviews);
+        gridItems = hideVideo(gridItems);
+        shelve.shelfRenderer.content.gridRenderer.items = gridItems;
+      }
+    }
+
+    result.push(shelve);
+  }
+  return result;
+}
+
+function filterShorts(items) {
+  return items.filter(item =>
+    item.tileRenderer?.tvhtml5ShelfRendererType !== 'TVHTML5_TILE_RENDERER_TYPE_SHORTS' &&
+    item.lockupViewModel?.contentType !== 'LOCKUP_CONTENT_TYPE_SHORT' &&
+    !item.tileRenderer?.onSelectCommand?.reelWatchEndpoint
+  );
 }
 
 function addPreviews(items) {
@@ -378,9 +696,10 @@ function addPreviews(items) {
   for (const item of items) {
     if (item.tileRenderer) {
       const watchEndpoint = item.tileRenderer.onSelectCommand;
-      const copiedEndpoint = JSON.parse(JSON.stringify(watchEndpoint));
+      if (!watchEndpoint) continue;
       if (item.tileRenderer?.onFocusCommand?.playbackEndpoint) continue;
       if (item.tileRenderer?.onFocusCommand?.commandExecutorCommand) continue;
+      const copiedEndpoint = safeClone(watchEndpoint);
       item.tileRenderer.onFocusCommand = {
         startInlinePlaybackCommand: {
           blockAdoption: true,
@@ -398,71 +717,73 @@ function addPreviews(items) {
 }
 
 function deArrowify(items) {
-  for (const item of items) {
-    if (item.adSlotRenderer) {
-      const index = items.indexOf(item);
-      items.splice(index, 1);
-      continue;
-    }
-    if (!item.tileRenderer && item.lockupViewModel) continue;
-    if (!item?.lockupViewModel?.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO') continue;
-    if (configRead('enableDeArrow')) {
-      const videoID = item.tileRenderer.contentId || item.lockupViewModel.contentId;
-      fetch(`https://sponsor.ajay.app/api/branding?videoID=${videoID}`).then(res => res.json()).then(data => {
-        if (data.titles.length > 0) {
-          const mostVoted = data.titles.reduce((max, title) => max.votes > title.votes ? max : title);
-          item.tileRenderer ?
-            item.tileRenderer.metadata.tileMetadataRenderer.title.simpleText = mostVoted.title
-            : item.lockupViewModel.metadata.lockupMetadataViewModel.title.content = mostVoted.title;
-        }
+  if (!configRead('enableDeArrow')) return;
+  const replaceThumbnails = configRead('enableDeArrowThumbnails');
 
-        if (data.thumbnails.length > 0 && configRead('enableDeArrowThumbnails')) {
-          const mostVotedThumbnail = data.thumbnails.reduce((max, thumbnail) => max.votes > thumbnail.votes ? max : thumbnail);
-          if (mostVotedThumbnail.timestamp) {
-            item.tileRenderer ?
-              item.tileRenderer.header.tileHeaderRenderer.thumbnail.thumbnails = [
-                {
-                  url: `https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=${videoID}&time=${mostVotedThumbnail.timestamp}`,
-                  width: 1280,
-                  height: 640
-                }
-              ] : item.lockupViewModel.contentImage.thumbnailViewModel.image.sources = [
-                {
-                  url: `https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=${videoID}&time=${mostVotedThumbnail.timestamp}`,
-                  width: 1280,
-                  height: 640
-                }
-              ]
+  for (const item of items) {
+    if (!item || (!item.tileRenderer && !item.lockupViewModel)) continue;
+    if (item.tileRenderer && item.tileRenderer.style !== 'TILE_STYLE_YTLR_DEFAULT') continue;
+    if (item.lockupViewModel && item.lockupViewModel.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO') continue;
+
+    const videoID = item.tileRenderer?.contentId || item.tileRenderer?.onSelectCommand?.watchEndpoint?.videoId || item.lockupViewModel?.contentId;
+    if (!videoID) continue;
+
+    fetchDeArrowCached(videoID).then(data => {
+      if (!data) return;
+      if (Array.isArray(data.titles) && data.titles.length > 0) {
+        const mostVoted = data.titles.reduce((max, title) => (max.votes > title.votes ? max : title));
+        if (mostVoted?.title) {
+          if (item.tileRenderer?.metadata?.tileMetadataRenderer?.title) {
+            item.tileRenderer.metadata.tileMetadataRenderer.title.simpleText = mostVoted.title;
+          } else if (item.lockupViewModel?.metadata?.lockupMetadataViewModel?.title) {
+            item.lockupViewModel.metadata.lockupMetadataViewModel.title.content = mostVoted.title;
           }
         }
-      }).catch(() => { });
-    }
+      }
+
+      if (replaceThumbnails && Array.isArray(data.thumbnails) && data.thumbnails.length > 0) {
+        const mostVotedThumbnail = data.thumbnails.reduce((max, thumbnail) => (max.votes > thumbnail.votes ? max : thumbnail));
+        if (mostVotedThumbnail?.timestamp !== undefined) {
+          const thumbObj = {
+            url: `https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=${videoID}&time=${mostVotedThumbnail.timestamp}`,
+            width: 1280,
+            height: 720
+          };
+          if (item.tileRenderer?.header?.tileHeaderRenderer?.thumbnail) {
+            item.tileRenderer.header.tileHeaderRenderer.thumbnail.thumbnails = [thumbObj];
+          } else if (item.lockupViewModel?.contentImage?.thumbnailViewModel?.image) {
+            item.lockupViewModel.contentImage.thumbnailViewModel.image.sources = [thumbObj];
+          }
+        }
+      }
+    });
   }
 }
 
-
 function hqify(items) {
+  if (!configRead('enableHqThumbnails')) return;
   for (const item of items) {
     if (!item.tileRenderer && !item.lockupViewModel) continue;
     if (item?.tileRenderer?.style !== 'TILE_STYLE_YTLR_DEFAULT' && item?.lockupViewModel?.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO') continue;
-    if (configRead('enableHqThumbnails')) {
-      if (!item?.tileRenderer?.onSelectCommand?.watchEndpoint?.videoId && !item?.lockupViewModel?.contentId) continue;
-      if (!item?.tileRenderer?.header?.tileHeaderRenderer?.thumbnail?.thumbnails?.[0]?.url && !item?.lockupViewModel?.contentImage?.thumbnailViewModel?.image?.sources?.[0]?.url) continue;
-      const videoID = item.tileRenderer ? item.tileRenderer.onSelectCommand.watchEndpoint.videoId : item.lockupViewModel.contentId;
-      const queryArgs = item.tileRenderer ? item.tileRenderer.header.tileHeaderRenderer.thumbnail.thumbnails[0].url.split('?')[1] : item.lockupViewModel.contentImage.thumbnailViewModel.image.sources[0].url.split('?')[1];
-      item.tileRenderer ? item.tileRenderer.header.tileHeaderRenderer.thumbnail.thumbnails = [
-        {
-          url: `https://i.ytimg.com/vi/${videoID}/sddefault.jpg${queryArgs ? `?${queryArgs}` : ''}`,
-          width: 640,
-          height: 480
-        }
-      ] : item.lockupViewModel.contentImage.thumbnailViewModel.image.sources = [
-        {
-          url: `https://i.ytimg.com/vi/${videoID}/sddefault.jpg${queryArgs ? `?${queryArgs}` : ''}`,
-          width: 640,
-          height: 480
-        }
-      ];
+    if (!item?.tileRenderer?.onSelectCommand?.watchEndpoint?.videoId && !item?.lockupViewModel?.contentId) continue;
+
+    const existingUrl = item.tileRenderer
+      ? item.tileRenderer.header?.tileHeaderRenderer?.thumbnail?.thumbnails?.[0]?.url
+      : item.lockupViewModel.contentImage?.thumbnailViewModel?.image?.sources?.[0]?.url;
+    if (!existingUrl) continue;
+
+    const videoID = item.tileRenderer ? item.tileRenderer.onSelectCommand.watchEndpoint.videoId : item.lockupViewModel.contentId;
+    const queryArgs = existingUrl.split('?')[1];
+    const hqThumb = {
+      url: `https://i.ytimg.com/vi/${videoID}/hq720.jpg${queryArgs ? `?${queryArgs}` : ''}`,
+      width: 1280,
+      height: 720
+    };
+
+    if (item.tileRenderer) {
+      item.tileRenderer.header.tileHeaderRenderer.thumbnail.thumbnails = [hqThumb];
+    } else {
+      item.lockupViewModel.contentImage.thumbnailViewModel.image.sources = [hqThumb];
     }
   }
 }
@@ -473,7 +794,7 @@ function addLongPress(items) {
     if (item?.tileRenderer?.style !== 'TILE_STYLE_YTLR_DEFAULT' && item?.lockupViewModel?.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO') continue;
     if (item?.tileRenderer?.onLongPressCommand?.showMenuCommand?.menu?.menuRenderer?.items
       || item?.lockupViewModel?.rendererContext?.commandContext?.onLongPress?.innertubeCommand?.showMenuCommand?.menu?.menuRenderer?.items) {
-      const copiedItem = JSON.parse(JSON.stringify(item));
+      const copiedItem = safeClone(item);
       const button = MenuServiceItemRenderer(t('videoMenu.addToQueue'), {
         clickTrackingParams: null,
         playlistEditEndpoint: {
@@ -482,7 +803,7 @@ function addLongPress(items) {
             parameters: copiedItem
           }
         }
-      })
+      });
       const menuItems = item.tileRenderer ? item.tileRenderer.onLongPressCommand.showMenuCommand.menu.menuRenderer.items
         : item.lockupViewModel.rendererContext.commandContext.onLongPress.innertubeCommand.showMenuCommand.menu.menuRenderer.items;
       menuItems.push(button);
@@ -495,10 +816,9 @@ function addLongPress(items) {
       !item.lockupViewModel?.contentImage?.thumbnailViewModel?.image?.sources) continue;
     if (!item?.tileRenderer?.onSelectCommand?.watchEndpoint &&
       !item?.lockupViewModel?.rendererContext?.commandContext?.onTap?.innertubeCommand?.watchEndpoint) continue;
-    const copiedItem = JSON.parse(JSON.stringify(item));
+    const copiedItem = safeClone(item);
     const subtitleNode = copiedItem?.tileRenderer ? copiedItem.tileRenderer.metadata?.tileMetadataRenderer?.lines?.[0]?.lineRenderer?.items?.[0]?.lineItemRenderer?.text :
-      copiedItem.lockupViewModel.metadata?.lockupMetadataViewModel?.metadata?.contentMetadataViewModel?.metadataRows?.[0]?.metadataParts?.[0]?.text?.content
-    ;
+      copiedItem.lockupViewModel.metadata?.lockupMetadataViewModel?.metadata?.contentMetadataViewModel?.metadataRows?.[0]?.metadataParts?.[0]?.text?.content;
     if (!subtitleNode) continue;
     const subtitle = subtitleNode;
     const data = longPressData({
@@ -510,19 +830,16 @@ function addLongPress(items) {
       item: copiedItem
     });
     restoreFeedbackMenuItems(item, data.showMenuCommand.menu.menuRenderer.items);
-    item.tileRenderer ? item.tileRenderer.onLongPressCommand = data
-    : item.lockupViewModel.rendererContext.commandContext.onLongPress = {
-      innertubeCommand: data
-    };
+    if (item.tileRenderer) {
+      item.tileRenderer.onLongPressCommand = data;
+    } else {
+      item.lockupViewModel.rendererContext.commandContext.onLongPress = {
+        innertubeCommand: data
+      };
+    }
   }
 }
 
-// YouTube moved the "Not interested" and "Don't recommend channel" items out of the
-// long press menu into an engagement panel (panelId + params) that has to be fetched
-// via /youtubei/v1/get_panel before the feedback tokens can be used. If the item
-// carries such a panel reference and the menu doesn't already contain feedback items,
-// add them back. The actual token fetching / feedback sending happens on click via
-// the NOT_INTERESTED / DONT_RECOMMEND_CHANNEL custom actions (see resolveCommand.js).
 function getFeedbackPanel(item) {
   const onLongPress = item?.tileRenderer
     ? item.tileRenderer.onLongPressCommand
@@ -547,11 +864,9 @@ function restoreFeedbackMenuItems(item, menuItems) {
 }
 
 function menuHasFeedbackItems(menuItems) {
-  // Only look at the endpoints of the menu items themselves, not their
-  // parameters (which may embed a full copy of the video item).
   return menuItems?.some((menuItem) =>
     !!findFeedbackToken(menuItem?.menuServiceItemRenderer?.serviceEndpoint)
-      || !!findFeedbackToken(menuItem?.menuNavigationItemRenderer?.navigationEndpoint));
+    || !!findFeedbackToken(menuItem?.menuNavigationItemRenderer?.navigationEndpoint));
 }
 
 function feedbackMenuItems(panel) {
@@ -574,19 +889,30 @@ function feedbackMenuItems(panel) {
 }
 
 function hideVideo(items) {
-  return items.filter(item => {
-    if (!item.tileRenderer) return true;
-    const progressBar = item?.tileRenderer ? item.tileRenderer.header?.tileHeaderRenderer?.thumbnailOverlays?.find(overlay => overlay.thumbnailOverlayResumePlaybackRenderer)?.thumbnailOverlayResumePlaybackRenderer
-    : item.lockupViewModel?.contentImage?.thumbnailViewModel?.overlays?.find(overlay => overlay.thumbnailBottomOverlayViewModel?.progressBar)?.thumbnailBottomOverlayViewModel?.progressBar. thumbnailOverlayProgressBarViewModel;
-    if (!progressBar) return true;
-    const pages = configRead('hideWatchedVideosPages');
-    if (!pages.length) return true;
-    const hash = location.hash.substring(1);
-    const pageName = hash === '/' ? 'home' : hash.startsWith('/search') ? 'search' : hash.split('?')[1]?.split('&')[0]?.split('=')[1]?.replace('FE', '')?.replace('topics_', '') ?? '';
-    if (!pages.includes(pageName)) return true;
+  const pages = configRead('hideWatchedVideosPages');
+  if (!configRead('enableHideWatchedVideos') || !pages || !pages.length) return items;
 
-    const percentWatched = (progressBar?.percentDurationWatched ||
-      progressBar?.startPercent || 0);
-    return percentWatched <= configRead('hideWatchedVideosThreshold');
+  const hash = location.hash.substring(1);
+  const pageName = hash === '/' ? 'home' : hash.startsWith('/search') ? 'search' : hash.split('?')[1]?.split('&')[0]?.split('=')[1]?.replace('FE', '')?.replace('topics_', '') ?? '';
+  if (!pages.includes(pageName)) return items;
+
+  const threshold = configRead('hideWatchedVideosThreshold');
+  return items.filter(item => {
+    if (!item.tileRenderer && !item.lockupViewModel) return true;
+    const progressBar = item?.tileRenderer
+      ? item.tileRenderer.header?.tileHeaderRenderer?.thumbnailOverlays?.find(overlay => overlay.thumbnailOverlayResumePlaybackRenderer)?.thumbnailOverlayResumePlaybackRenderer
+      : item.lockupViewModel?.contentImage?.thumbnailViewModel?.overlays?.find(overlay => overlay.thumbnailBottomOverlayViewModel?.progressBar)?.thumbnailBottomOverlayViewModel?.progressBar?.thumbnailOverlayProgressBarViewModel;
+    if (!progressBar) return true;
+
+    const percentWatched = (progressBar?.percentDurationWatched || progressBar?.startPercent || 0);
+    return percentWatched <= threshold;
   });
 }
+
+export {
+  isAdOrPromoItem,
+  stripAdSlots,
+  stripPlayerAds,
+  processShelves,
+  patchYttvJson
+};

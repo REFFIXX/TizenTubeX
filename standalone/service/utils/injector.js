@@ -1,12 +1,31 @@
-// The TizenBrew-way of TizenTube. Uses CDP and SDB to inject the userscript.
+// The TizenBrew-way of TizenTubeX. Uses CDP and SDB to inject the local userscript.
 
 const adbhost = require('adbhost');
 const CDP = require('chrome-remote-interface');
 const fetch = require('node-fetch');
-
+const fs = require('fs');
+const path = require('path');
 
 var isConnecting = false;
 const isTizen3 = tizen.systeminfo.getCapability('http://tizen.org/feature/platform.version').startsWith('3.0');
+
+function loadLocalUserScript() {
+    const candidates = [
+        path.join(__dirname, 'userScript.js'),
+        path.join(__dirname, '../userScript.js'),
+        path.join(__dirname, '../../dist/userScript.js'),
+        path.join(__dirname, '../../../../dist/userScript.js')
+    ];
+
+    for (let i = 0; i < candidates.length; i++) {
+        try {
+            if (fs.existsSync(candidates[i])) {
+                return fs.readFileSync(candidates[i], 'utf8');
+            }
+        } catch (_) { }
+    }
+    return '';
+}
 
 function connectToDebugger(host, port, args) {
     fetch(`http://${host}:${port}`).then(_ => {
@@ -15,29 +34,31 @@ function connectToDebugger(host, port, args) {
             client.Runtime.enable();
             client.Page.enable();
 
+            const modFile = loadLocalUserScript();
+
             client.on('Runtime.executionContextCreated', m => {
-                fetch('https://cdn.jsdelivr.net/npm/@foxreis/tizentube/dist/userScript.js').then(res => res.text()).then(modFile => {
+                if (modFile) {
                     client.Runtime.evaluate({ expression: modFile, contextId: m.context.id });
-                }).catch(e => {
-                    client.Runtime.evaluate({ expression: 'alert("Failed to request to JSDelivr CDN.")', contextId: m.context.id });
-                });
+                } else {
+                    client.Runtime.evaluate({ expression: 'alert("TizenTubeX: local userScript.js bundle not found.")', contextId: m.context.id });
+                }
             });
 
-            client.Page.navigate({ url: `https://youtube.com/tv?additionalDataUrl=http%3A%2F%2Flocalhost%3A8085%2Fdial%2Fapps%2FYouTube${args ? `&${args}` : ''}` });
+            client.Page.navigate({ url: `https://youtube.com/tv?additionalDataUrl=http%3A%2F%2Flocalhost%3A8195%2Fdial%2Fapps%2FYouTube${args ? `&${args}` : ''}` });
 
             client.Page.setBypassCSP({ enabled: true });
-        })
-    }).catch(e => {
+        });
+    }).catch(() => {
         return setTimeout(() => connectToDebugger(host, port, args), 100);
-    })
+    });
 }
 
 function canConnectToDaemon() {
     return fetch('http://127.0.0.1:8001/api/v2/').then(res => res.json())
         .then(json => {
-            return { canConnectToDaemon: (json.device.developerIP === '127.0.0.1' || json.device.developerIP === '1.0.0.127') && json.device.developerMode === '1', ip: json.device.ip, isConnecting }
-        }).catch(e => {
-            return canConnectToDaemon();
+            return { canConnectToDaemon: (json.device.developerIP === '127.0.0.1' || json.device.developerIP === '1.0.0.127') && json.device.developerMode === '1', ip: json.device.ip, isConnecting };
+        }).catch(() => {
+            return { canConnectToDaemon: false, ip: null, isConnecting };
         });
 }
 
@@ -49,7 +70,7 @@ function startDebugger(args) {
         client._stream.on('connect', () => {
             const packageId = tizen.application.getAppInfo().packageId;
             isConnecting = true;
-            const shellCmd = client.createStream(`shell:0 debug ${packageId}.TizenTubeStandalone${isTizen3 ? ' 0' : ''}`);
+            const shellCmd = client.createStream(`shell:0 debug ${packageId}.TizenTubeX${isTizen3 ? ' 0' : ''}`);
             shellCmd.on('data', (data) => {
                 const dataString = data.toString();
                 if (dataString.includes('debug')) {

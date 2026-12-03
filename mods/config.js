@@ -1,6 +1,7 @@
 const CONFIG_KEY = 'ytaf-configuration';
 const defaultConfig = {
   enableAdBlock: true,
+  enableBlockPremiumUpsells: true,
   enableSponsorBlock: true,
   enableSponsorBlockToasts: true,
   sponsorBlockManualSkips: ['intro', 'outro', 'filler'],
@@ -14,18 +15,32 @@ const defaultConfig = {
   enableSponsorBlockFiller: false,
   enableSponsorBlockHighlight: true,
   videoSpeed: 1,
-  preferredVideoQuality: 'auto',
+  preferredVideoQuality: 'best',
+  preferredVideoCodec: 'any',
+  videoPreferredCodec: 'any',
+  videoQualityPriority: 'resolution',
+  preferSurroundAudio: false,
+  enableHdr: true,
+  enableResumeFix: true,
+  hideSubscriptionsMostRelevant: false,
+  hideMembersOnlyVideos: false,
+  holdToSpeed: 2,
+  resetSpeedPerVideo: false,
+  seekInterval: 10,
+  enableSidebarRefreshButton: true,
+  showVideoEndTime: false,
   enableDeArrow: true,
   enableDeArrowThumbnails: false,
+  enableMonokaiTheme: false,
   focusContainerColor: '#0f0f0f',
   routeColor: '#0f0f0f',
   enableFixedUI: (window.h5vcc) ? false : true,
-  enableHqThumbnails: false,
+  enableHqThumbnails: true,
   enableChapters: true,
   enableLongPress: true,
   enableShorts: true,
   dontCheckUpdateUntil: 0,
-  enableWhoIsWatchingMenu: false,
+  enableWhoIsWatchingMenu: true,
   permanentlyEnableWhoIsWatchingMenu: false,
   enableWhosWatchingMenuOnAppExit: false,
   enableShowUserLanguage: true,
@@ -46,14 +61,13 @@ const defaultConfig = {
   hideWatchedVideosThreshold: 80,
   hideWatchedVideosPages: [],
   enableHideEndScreenCards: false,
-  enableYouThereRenderer: true,
+  enableYouThereRenderer: false,
   lastAnnouncementCheck: 0,
   enableScreenDimming: false,
   dimmingTimeout: 60,
   dimmingOpacity: 0.5,
   enablePaidPromotionOverlay: true,
   speedSettingsIncrement: 0.25,
-  videoPreferredCodec: 'any',
   launchToOnStartup: null,
   reloadHomeOnStartup: true,
   disabledSidebarContents: [],
@@ -71,20 +85,31 @@ const defaultConfig = {
   disableEnlargingThumbnails: false,
   enableShrinkingThumbnails: false,
   hideRelatedVideosPlayer: false,
+  enablePlaybackInfoHud: true,
+  enableReturnYouTubeDislike: true,
+  enableScreensaverSuppression: true,
+  enableDebugLogs: false
 };
 
 let localConfig;
 
 try {
   localConfig = JSON.parse(window.localStorage[CONFIG_KEY]);
+  if (!localConfig || typeof localConfig !== 'object') {
+    localConfig = Object.assign({}, defaultConfig);
+  }
 } catch (err) {
   console.warn('Config read failed:', err);
-  localConfig = defaultConfig;
+  localConfig = Object.assign({}, defaultConfig);
+}
+
+// Migrate legacy videoPreferredCodec -> preferredVideoCodec
+if (localConfig.preferredVideoCodec === undefined && localConfig.videoPreferredCodec !== undefined) {
+  localConfig.preferredVideoCodec = localConfig.videoPreferredCodec;
 }
 
 export function configRead(key) {
   if (localConfig[key] === undefined) {
-    console.warn('Populating key', key, 'with default value', defaultConfig[key]);
     localConfig[key] = defaultConfig[key];
   }
 
@@ -92,8 +117,13 @@ export function configRead(key) {
 }
 
 export function configWrite(key, value) {
-  console.info('Setting key', key, 'to', value);
+  if (localConfig.enableDebugLogs) {
+    console.info('Setting key', key, 'to', value);
+  }
   localConfig[key] = value;
+  if (key === 'preferredVideoCodec') {
+    localConfig.videoPreferredCodec = value;
+  }
   window.localStorage[CONFIG_KEY] = JSON.stringify(localConfig);
   configChangeEmitter.dispatchEvent(new CustomEvent('configChange', { detail: { key, value } }));
 }
@@ -113,7 +143,7 @@ export const configChangeEmitter = {
     if (!this.listeners[type]) return;
     this.listeners[type].forEach(cb => {
       try {
-        cb.call(this, event)
+        cb.call(this, event);
       } catch (_) {};
     });
   }

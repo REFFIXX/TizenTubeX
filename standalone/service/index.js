@@ -1,45 +1,159 @@
 "use strict";
 
-// TizenTube Standalone service
+// TizenTubeX Standalone service
 
 const express = require('express');
 const app = express();
-const PORT = 8100;
+const PORT = 8200;
 const fetch = require('node-fetch');
 const cobaltSetup = require('./utils/cobaltSetup.js');
 const startServer = require('./utils/cobaltProxyServer.js');
 const URL = require('url');
+const fs = require('fs');
 const path = require('path');
 const injector = require('./utils/injector.js');
 
-app.use((req, res, next) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
+const USERSCRIPT_ROUTE = '/tizentubex/userScript.js';
+const BACKUP_FILE_PATH = '/home/owner/share/tizentubex-settings-backup.json';
+
+const ALLOWED_CORS_ORIGINS = [
+    'https://www.youtube.com',
+    'https://youtube.com',
+    'http://localhost:8200',
+    'http://127.0.0.1:8200',
+    'http://127.0.0.2:8201'
+];
+
+const ALLOWED_CORS_BYPASS_DOMAINS = [
+    'youtube.com',
+    'googlevideo.com',
+    'ytimg.com',
+    'gstatic.com',
+    'google.com',
+    'googleapis.com',
+    'googleusercontent.com',
+    'ggpht.com',
+    'sponsor.ajay.app',
+    'dearrow-thumb.ajay.app',
+    'returnyoutubedislikeapi.com',
+    'api.github.com'
+];
+
+function applyCorsHeaders(req, res) {
+    const origin = req && req.headers && req.headers.origin;
+    if (origin && ALLOWED_CORS_ORIGINS.indexOf(origin) !== -1) {
+        res.setHeader('Access-Control-Allow-Origin', origin);
+        res.setHeader('Vary', 'Origin');
+    }
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, PUT, PATCH, DELETE');
     res.setHeader('Access-Control-Allow-Headers', '*');
+}
+
+function isAllowedCorsBypassUrl(rawUrl) {
+    try {
+        const parsed = URL.parse(rawUrl);
+        if (!parsed || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
+            return false;
+        }
+        const host = (parsed.hostname || '').toLowerCase();
+        if (!host) return false;
+        for (let i = 0; i < ALLOWED_CORS_BYPASS_DOMAINS.length; i++) {
+            const allowed = ALLOWED_CORS_BYPASS_DOMAINS[i];
+            if (host === allowed || host.endsWith('.' + allowed)) {
+                return true;
+            }
+        }
+        return false;
+    } catch (_) {
+        return false;
+    }
+}
+
+function readLocalUserScript() {
+    const candidates = [
+        path.join(__dirname, 'userScript.js'),
+        path.join(__dirname, '../dist/userScript.js'),
+        path.join(__dirname, '../../../dist/userScript.js')
+    ];
+
+    for (let i = 0; i < candidates.length; i++) {
+        try {
+            if (fs.existsSync(candidates[i])) {
+                return fs.readFileSync(candidates[i], 'utf8');
+            }
+        } catch (_) { }
+    }
+    return '';
+}
+
+const localUserScript = readLocalUserScript();
+
+app.use((req, res, next) => {
+    applyCorsHeaders(req, res);
     if (req.method === 'OPTIONS') {
         return res.status(200).end();
     }
     next();
 });
 
-app.get('/tizentube/getState', (req, res) => {
+app.get(USERSCRIPT_ROUTE, (req, res) => {
+    res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.send(localUserScript);
+});
+
+app.get('/__tizentubex__/backup', (req, res) => {
+    try {
+        if (!fs.existsSync(BACKUP_FILE_PATH)) {
+            return res.status(404).json({ error: 'not_found' });
+        }
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.send(fs.readFileSync(BACKUP_FILE_PATH, 'utf8'));
+    } catch (_) {
+        res.status(500).json({ error: 'read_failed' });
+    }
+});
+
+app.post('/__tizentubex__/backup', (req, res) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', chunk => {
+        size += chunk.length;
+        if (size <= 262144) chunks.push(chunk);
+    });
+    req.on('end', () => {
+        if (size > 262144) return res.status(413).json({ error: 'too_large' });
+        try {
+            const raw = Buffer.concat(chunks).toString('utf8');
+            JSON.parse(raw);
+            fs.writeFileSync(BACKUP_FILE_PATH, raw, 'utf8');
+            res.json({ ok: true });
+        } catch (_) {
+            res.status(400).json({ error: 'invalid_json' });
+        }
+    });
+});
+
+app.get(['/tizentubex/getState', '/tizentube/getState'], (req, res) => {
     injector.canConnectToDaemon().then(r => {
         res.json(r);
     });
 });
 
-app.get('/tizentube/debugger', (req, res) => {
+app.get(['/tizentubex/debugger', '/tizentube/debugger'], (req, res) => {
     const args = req.originalUrl.split('?')[1] || '';
     const interval = setInterval(() => {
         tizen.application.getAppsContext((appsContext) => {
             const packageId = tizen.application.getAppInfo().packageId;
-            const app = appsContext.find(app => app.appId === `${packageId}.TizenTubeStandalone`);
-            if (!app) {
+            const runningApp = appsContext.find(a => a.appId === `${packageId}.TizenTubeX`);
+            if (!runningApp) {
                 injector.startDebugger(args);
-                clearInterval(interval)
+                clearInterval(interval);
             }
         });
     }, 50);
+    res.json({ started: true });
 });
 
 app.all('*', (req, res) => {
@@ -49,6 +163,9 @@ app.all('*', (req, res) => {
     if (isCorsBypass) {
         const rawTarget = req.url.substring('/cors-bypass/'.length);
         targetUrl = rawTarget.indexOf('http') === 0 ? rawTarget : `https://${rawTarget}`;
+        if (!isAllowedCorsBypassUrl(targetUrl)) {
+            return res.status(403).send('Forbidden target host');
+        }
     } else {
         targetUrl = `https://www.youtube.com${req.url}`;
     }
@@ -56,13 +173,17 @@ app.all('*', (req, res) => {
     const headers = {};
     for (const key in req.headers) {
         if (Object.prototype.hasOwnProperty.call(req.headers, key)) {
+            const lowerKey = key.toLowerCase();
+            if (lowerKey === 'if-none-match' || lowerKey === 'if-modified-since') {
+                continue;
+            }
             if (key === 'cookie') {
                 headers[key] = req.headers[key]
                     .replace(/__LocalSecure-/g, '__Secure-')
                     .replace(/__LocalHost-/g, '__Host-');
                 continue;
             }
-            headers[key] = req.headers[key]
+            headers[key] = req.headers[key];
         }
     }
 
@@ -70,7 +191,7 @@ app.all('*', (req, res) => {
         const parsedUrl = URL.parse(targetUrl);
         headers['host'] = parsedUrl.host;
     } catch (e) {
-        headers['host'] = isCorsBypass ? 'www.youtube.com' : 'www.youtube.com';
+        headers['host'] = 'www.youtube.com';
     }
 
     headers['origin'] = 'https://www.youtube.com';
@@ -100,7 +221,7 @@ app.all('*', (req, res) => {
             for (const key in headerKeys) {
                 if (Object.prototype.hasOwnProperty.call(headerKeys, key)) {
                     const lowerKey = key.toLowerCase();
-                    const skipHeaders = ['content-encoding', 'content-length', 'transfer-encoding', 'content-security-policy', 'alt-svc'];
+                    const skipHeaders = ['content-encoding', 'content-length', 'transfer-encoding', 'content-security-policy', 'alt-svc', 'etag', 'last-modified'];
                     if (isCorsBypass) skipHeaders.push('access-control-allow-origin');
 
                     if (skipHeaders.indexOf(lowerKey) !== -1) continue;
@@ -128,7 +249,7 @@ app.all('*', (req, res) => {
                 }
             }
 
-            res.setHeader('Access-Control-Allow-Origin', '*');
+            applyCorsHeaders(req, res);
 
             const contentType = response.headers.get('content-type') || '';
 
@@ -138,9 +259,14 @@ app.all('*', (req, res) => {
                 contentType.indexOf('text/css') !== -1) {
 
                 return response.text().then((text) => {
-                    if (req.url.indexOf('/tv') === 0 && req.url.indexOf('/tv_config') === -1) {
-                        // Insert the userscript for TizenTube
-                        text += `<script src="https://cdn.jsdelivr.net/npm/@foxreis/tizentube/dist/userScript.js?ver=${Date.now()}"></script>`;
+                    if (req.url.indexOf('/tv') === 0 && req.url.indexOf('/tv_config') === -1 && contentType.indexOf('text/html') !== -1) {
+                        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+                        const scriptTag = `<script src="http://localhost:${PORT}${USERSCRIPT_ROUTE}"></script>`;
+                        if (/<head(\s[^>]*)?>/i.test(text)) {
+                            text = text.replace(/<head(\s[^>]*)?>/i, '$&' + scriptTag);
+                        } else {
+                            text += scriptTag;
+                        }
                     }
 
                     const proxyPrefix = `http://localhost:${PORT}/cors-bypass/`;
@@ -162,8 +288,8 @@ app.all('*', (req, res) => {
                     text = text.replace(/"\/\/clients1\.google\.com/g, `"${proxyPrefix}https://clients1.google.com`);
 
                     text = text.replace('Set(["www.youtube.com","accounts.google.com"]);', 'Set(["www.youtube.com", "accounts.google.com", "localhost"]);');
-                    text = text.replace(/:document\.location\.toString\(\)/g, ':document.location.toString().replace("http://localhost:${PORT}", "https://www.youtube.com")');
-                    text = text.replace(/euri:[^,]+,/g, 'euri:document.location.toString().replace("http://localhost:${PORT}", "https://www.youtube.com"),')
+                    text = text.replace(/:document\.location\.toString\(\)/g, `:document.location.toString().replace("http://localhost:${PORT}", "https://www.youtube.com")`);
+                    text = text.replace(/euri:[^,]+,/g, `euri:document.location.toString().replace("http://localhost:${PORT}", "https://www.youtube.com"),`);
                     text = text.replace(/https:\/\/s\.youtube\.com/g, `${proxyPrefix}https://s.youtube.com`);
                     text = text.replace(/redirector.googlevideo.com/g, `${proxyPrefix}https://redirector.googlevideo.com`);
                     text = text.replace(/this.scheme="https"/, 'this.scheme="http"');
@@ -172,8 +298,8 @@ app.all('*', (req, res) => {
                     text = text.replace(/"\/\/yt3\.googleusercontent\.com/g, `"${proxyPrefix}https://yt3.googleusercontent.com`);
 
                     // In order to fix history not working
-                    text = text.replace(/=window\.location\.href;/, '=window.location.href.replace("http://localhost:${PORT}", "https://www.youtube.com");')
-                    text = text.replace(/=document\.location\.href/, '=document.location.href.replace("http://localhost:${PORT}", "https://www.youtube.com")')
+                    text = text.replace(/=window\.location\.href;/, `=window.location.href.replace("http://localhost:${PORT}", "https://www.youtube.com");`);
+                    text = text.replace(/=document\.location\.href/, `=document.location.href.replace("http://localhost:${PORT}", "https://www.youtube.com")`);
 
                     res.send(text);
                 });
@@ -187,7 +313,7 @@ app.all('*', (req, res) => {
         })
         .catch((error) => {
             console.error(`Proxy Error for [${targetUrl}]: ${error}`);
-            console.error(error.stack)
+            console.error(error.stack);
             if (!res.headersSent) {
                 res.status(500).send('Proxy Connection Broken');
             }
@@ -196,13 +322,17 @@ app.all('*', (req, res) => {
 
 app.listen(PORT, '127.0.0.1');
 
-
 if (cobaltSetup()) {
     startServer();
 } else {
     // Start the DIAL server
     global.isTizenTube = true;
-    require(path.join(__dirname, '../../../dist/service.js'));
+    const bundledDialPath = path.join(__dirname, 'dial-service.js');
+    if (fs.existsSync(bundledDialPath)) {
+        require(bundledDialPath);
+    } else {
+        require(path.join(__dirname, '../../../dist/service.js'));
+    }
 }
 
 // To avoid issues on newer versions of Tizen.

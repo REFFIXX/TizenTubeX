@@ -6,19 +6,30 @@ import updateStyle from './theme.js';
 import { showToast } from './ytUI.js';
 import modernUI from './settings.js';
 import resolveCommand, { patchResolveCommand } from '../resolveCommand.js';
+import { patchYttvJson } from '../features/adblock.js';
 import { pipToFullscreen } from '../features/pictureInPicture.js';
 import getCommandExecutor from './customCommandExecution.js';
 import { t } from 'i18next';
 
-// It just works, okay?
 const interval = setInterval(() => {
   const videoElement = document.querySelector('video');
-  if (videoElement) {
+  if (videoElement && document.body) {
     execute_once_dom_loaded();
     patchResolveCommand();
+    patchYttvJson();
     clearInterval(interval);
   }
 }, 250);
+
+// Re-apply patches after profile switches or client reinitialization (#786)
+let repatchTimer = null;
+window.addEventListener('hashchange', () => {
+  clearTimeout(repatchTimer);
+  repatchTimer = setTimeout(() => {
+    patchResolveCommand();
+    patchYttvJson();
+  }, 400);
+});
 
 let keyTimeout = null;
 
@@ -36,16 +47,13 @@ const keys = {
 };
 
 function execute_once_dom_loaded() {
-
-  // Add CSS to head.
-
-  const existingStyle = document.querySelector('style[nonce]');
-  if (existingStyle) {
-    existingStyle.textContent += css;
-  } else {
+  // Inject CSS safely into a dedicated style tag
+  const existingStyle = document.getElementById('ttx-base-style');
+  if (!existingStyle) {
     const style = document.createElement('style');
+    style.id = 'ttx-base-style';
     style.textContent = css;
-    document.head.appendChild(style);
+    (document.head || document.documentElement).appendChild(style);
   }
 
   // Fix UI issues.
@@ -63,7 +71,9 @@ function execute_once_dom_loaded() {
   }
 
   // We handle key events ourselves.
-  window.__spatialNavigation__.keyMode = 'NONE';
+  if (window.__spatialNavigation__) {
+    window.__spatialNavigation__.keyMode = 'NONE';
+  }
 
   var ARROW_KEY_CODE = { 37: 'left', 38: 'up', 39: 'right', 40: 'down' };
 
@@ -71,50 +81,33 @@ function execute_once_dom_loaded() {
   uiContainer.classList.add('ytaf-ui-container');
   uiContainer.style['display'] = 'none';
   uiContainer.setAttribute('tabindex', 0);
-  uiContainer.addEventListener(
-    'focus',
-    () => console.info('uiContainer focused!'),
-    true
-  );
-  uiContainer.addEventListener(
-    'blur',
-    () => console.info('uiContainer blured!'),
-    true
-  );
 
   uiContainer.addEventListener(
     'keydown',
     (evt) => {
-      console.info('uiContainer key event:', evt.type, evt.keyCode, evt);
       if (evt.keyCode !== 404 && evt.keyCode !== 172) {
+        const focusedElement = document.querySelector(':focus');
+        const focusedType = focusedElement?.type;
+
         if (evt.keyCode in ARROW_KEY_CODE) {
           navigate(ARROW_KEY_CODE[evt.keyCode]);
         } else if (evt.keyCode === 13 || evt.keyCode === 32) {
-          // "OK" button
-          console.log('OK button pressed');
-          const focusedElement = document.querySelector(':focus');
-          if (focusedElement.type === 'checkbox') {
+          if (focusedElement && focusedType === 'checkbox') {
             focusedElement.checked = !focusedElement.checked;
             focusedElement.dispatchEvent(new Event('change'));
           }
           evt.preventDefault();
           evt.stopPropagation();
           return;
-        } else if (evt.keyCode === 27 && document.querySelector(':focus').type !== 'text') {
-          // Back button
+        } else if (evt.keyCode === 27 && focusedType !== 'text') {
           uiContainer.style.display = 'none';
           uiContainer.blur();
-        } else if (document.querySelector(':focus').type === 'text' && evt.keyCode === 27) {
-          const focusedElement = document.querySelector(':focus');
+        } else if (focusedElement && focusedType === 'text' && evt.keyCode === 27) {
           focusedElement.value = focusedElement.value.slice(0, -1);
         }
 
-
-        if (evt.key === 'Enter' || evt.Uc?.key === 'Enter') {
-          // If the focused element is a text input, emit a change event.
-          if (document.querySelector(':focus').type === 'text') {
-            document.querySelector(':focus').dispatchEvent(new Event('change'));
-          }
+        if ((evt.key === 'Enter' || evt.Uc?.key === 'Enter') && focusedElement && focusedType === 'text') {
+          focusedElement.dispatchEvent(new Event('change'));
         }
       }
     },
@@ -123,12 +116,12 @@ function execute_once_dom_loaded() {
 
   try {
     uiContainer.innerHTML = `
-<h1>TizenTube Theme Configuration</h1>
+<h1>TizenTubeX Theme Configuration</h1>
 <label for="__barColor">Navigation Bar Color: <input type="text" id="__barColor"/></label>
 <label for="__routeColor">Main Content Color: <input type="text" id="__routeColor"/></label>
 <div><small>Sponsor segments skipping - https://sponsor.ajay.app</small></div>
 `;
-    document.querySelector('body').appendChild(uiContainer);
+    document.body.appendChild(uiContainer);
 
     uiContainer.querySelector('#__barColor').value = configRead('focusContainerColor');
     uiContainer.querySelector('#__barColor').addEventListener('change', (evt) => {
@@ -144,56 +137,56 @@ function execute_once_dom_loaded() {
   } catch (e) { }
 
   var eventHandler = (evt) => {
-    // We handle key events ourselves.
-    console.info(
-      'Key event:',
-      evt.type,
-      evt.keyCode,
-      evt.keyCode,
-      evt.defaultPrevented
-    );
-
-    if (evt.keyCode in keys) {
-      const percentage = keys[evt.keyCode] * 10;
-      const video = document.querySelector('video');
-      video.currentTime = (percentage / 100) * video.duration;
+    if (evt.type === 'keydown' && evt.keyCode in keys) {
+      const activeTag = document.activeElement?.tagName;
+      const inSearch = Boolean(document.querySelector('ytlr-search-text-box > .zylon-focus'));
+      if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && !inSearch) {
+        const video = document.querySelector('video');
+        if (video && isFinite(video.duration) && video.duration > 0) {
+          const percentage = keys[evt.keyCode] * 10;
+          video.currentTime = (percentage / 100) * video.duration;
+        }
+      }
     }
 
     const container = document.getElementById('container');
 
     if (window.screenTurnedOffAt && Date.now() - window.screenTurnedOffAt > 1000) {
-      for (const child of document.body.children) {
-        if (child.tagName.toLowerCase() === 'script' || child.tagName.toLowerCase() === 'svg') continue;
-
-        child.style.setProperty('display', 'block', 'important');
+      const hiddenList = Array.isArray(window.__ttxHiddenByScreenOff) ? window.__ttxHiddenByScreenOff : [];
+      for (const entry of hiddenList) {
+        if (!entry || !entry.el || entry.el.classList?.contains('ytaf-ui-container')) continue;
+        if (entry.prevDisplay) {
+          entry.el.style.setProperty('display', entry.prevDisplay, entry.prevPriority || '');
+        } else {
+          entry.el.style.removeProperty('display');
+        }
       }
+      window.__ttxHiddenByScreenOff = null;
       window.screenTurnedOffAt = null;
     }
 
-    if (configRead('enableScreenDimming')) {
+    if (configRead('enableScreenDimming') && container) {
       if (keyTimeout) {
         clearTimeout(keyTimeout);
       }
       container.style.setProperty('opacity', '1', 'important');
       keyTimeout = setTimeout(() => {
         const videoPlayer = document.querySelector('.html5-video-player');
-        const playerStateObject = videoPlayer.getPlayerStateObject();
-        if (playerStateObject.isPlaying) return;
+        const playerStateObject = videoPlayer?.getPlayerStateObject?.();
+        if (playerStateObject?.isPlaying) return;
         container.style.setProperty('opacity', (1 - configRead('dimmingOpacity')).toString(), 'important');
       }, configRead('dimmingTimeout') * 1000);
     }
+
     if (evt.keyCode == 403) {
-      console.info('Taking over!');
       evt.preventDefault();
       evt.stopPropagation();
       if (evt.type === 'keydown') {
         try {
           if (uiContainer.style.display === 'none') {
-            console.info('Showing and focusing!');
             uiContainer.style.display = 'block';
             uiContainer.focus();
           } else {
-            console.info('Hiding!');
             uiContainer.style.display = 'none';
             uiContainer.blur();
           }
@@ -209,20 +202,18 @@ function execute_once_dom_loaded() {
       if (evt.type === 'keydown') {
         if (document.querySelector('ytlr-search-text-box > .zylon-focus') && window.isPipPlaying) {
           const ytlrPlayer = document.querySelector('ytlr-player');
-          ytlrPlayer.style.setProperty('background-color', 'rgb(0, 0, 0)');
+          if (ytlrPlayer) ytlrPlayer.style.setProperty('background-color', 'rgb(0, 0, 0)');
           pipToFullscreen();
         }
       }
-    };
+    }
     return true;
-  }
+  };
 
-  // Red, Green, Yellow, Blue
-  // 403, 404, 405, 406
-  // ---, 172, 170, 191
   document.addEventListener('keydown', eventHandler, true);
   document.addEventListener('keypress', eventHandler, true);
   document.addEventListener('keyup', eventHandler, true);
+
   if (configRead('showWelcomeToast')) {
     setTimeout(() => {
       showToast(t('welcomeMsg.title'), t('welcomeMsg.subtitle'));
@@ -246,11 +237,9 @@ function execute_once_dom_loaded() {
     commandExecutor.executeFunction(new commandExecutor.commandFunction('reloadGuideAction'));
   }
 
-  // Fix UI issues, again. Love, Googol.
-
   if (configRead('enableFixedUI')) {
     try {
-      const observer = new MutationObserver((_, _2) => {
+      const observer = new MutationObserver(() => {
         const body = document.body;
         if (body.classList.contains('app-quality-root')) {
           body.classList.remove('app-quality-root');

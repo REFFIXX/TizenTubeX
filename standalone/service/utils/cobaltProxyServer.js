@@ -1,188 +1,506 @@
 "use strict";
 
 const fs = require('fs');
+const path = require('path');
 const http = require('http');
 const ogHttps = require('https');
 const https = require('./https.js');
 const net = require('net');
 const tls = require('tls');
+const zlib = require('zlib');
 const forge = require('node-forge');
 const url = require('url');
+const dnsResolver = require('./dnsResolver.js');
 
-const proxyPort = 8101;
+const proxyPort = 8201;
+const USERSCRIPT_ROUTE = '/__tizentubex__/userScript.js';
+const PING_ROUTE = '/__tizentubex__/ping';
+const BACKUP_ROUTE = '/__tizentubex__/backup';
+const MIN_VALID_EPOCH = Date.UTC(2024, 0, 1);
+const RENEW_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
-function startServer() {
+const BLOCKED_AD_DOMAINS = [
+    'doubleclick.net',
+    'googlesyndication.com',
+    'googleadservices.com',
+    'adservice.google.com',
+    'google-analytics.com',
+    'googletagmanager.com',
+    'googletagservices.com',
+    '2mdn.net',
+    'ads.youtube.com'
+];
+
+const BLOCKED_AD_PATHS = [
+    '/api/stats/ads',
+    '/pagead/',
+    '/ptracking',
+    '/get_midroll_info'
+];
+
+const AD_BREAK_PATH = '/youtubei/v1/player/ad_break';
+
+function isLoopbackAddress(addr) {
+    if (!addr || typeof addr !== 'string') return false;
+    var clean = addr.toLowerCase();
+    if (clean.indexOf('::ffff:') === 0) {
+        clean = clean.slice(7);
+    }
+    return clean === '::1' || clean.indexOf('127.') === 0;
+}
+
+function isBlockedHost(hostname) {
+    if (!hostname) return false;
+    const lower = hostname.toLowerCase();
+    for (let i = 0; i < BLOCKED_AD_DOMAINS.length; i++) {
+        const domain = BLOCKED_AD_DOMAINS[i];
+        if (lower === domain || lower.endsWith('.' + domain)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function isBlockedAdPath(pathname) {
+    if (!pathname) return false;
+    for (let i = 0; i < BLOCKED_AD_PATHS.length; i++) {
+        if (pathname.indexOf(BLOCKED_AD_PATHS[i]) === 0 || pathname.indexOf(BLOCKED_AD_PATHS[i]) !== -1) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function isCertificateValidAt(meta, nowMs) {
+    if (!meta || !meta.key || !meta.cert) return false;
+    const notBefore = Number(meta.notBefore);
+    const notAfter = Number(meta.notAfter !== undefined ? meta.notAfter : meta.expiresAt);
+    if (!isFinite(notBefore) || !isFinite(notAfter)) return false;
+    if (notBefore < MIN_VALID_EPOCH) return false;
+    if (nowMs < notBefore) return false;
+    if (nowMs >= (notAfter - RENEW_WINDOW_MS)) return false;
+    return true;
+}
+
+function createHostCertificate(hostname, caCertificate, caPrivateKey, nowMs) {
+    const issueNow = nowMs !== undefined ? nowMs : Date.now();
+    const keys = forge.pki.rsa.generateKeyPair(2048);
+    const certificate = forge.pki.createCertificate();
+
+    const notBeforeMs = issueNow - 60000;
+    const notAfterMs = issueNow + 397 * 24 * 60 * 60 * 1000;
+
+    certificate.publicKey = keys.publicKey;
+    certificate.serialNumber = Math.max(1, Math.floor(issueNow)).toString(16);
+    certificate.validity.notBefore = new Date(notBeforeMs);
+    certificate.validity.notAfter = new Date(notAfterMs);
+
+    certificate.setSubject([{ name: 'commonName', value: hostname }]);
+    certificate.setIssuer(caCertificate.subject.attributes);
+    certificate.setExtensions([
+        { name: 'basicConstraints', cA: false, critical: true },
+        {
+            name: 'keyUsage',
+            digitalSignature: true,
+            keyEncipherment: true,
+            critical: true
+        },
+        { name: 'extKeyUsage', serverAuth: true },
+        {
+            name: 'subjectAltName',
+            altNames: [{ type: 2, value: hostname }]
+        },
+        { name: 'subjectKeyIdentifier' },
+        {
+            name: 'authorityKeyIdentifier',
+            keyIdentifier: caCertificate.generateSubjectKeyIdentifier().getBytes()
+        }
+    ]);
+
+    certificate.sign(caPrivateKey, forge.md.sha256.create());
+
+    return {
+        key: forge.pki.privateKeyToPem(keys.privateKey),
+        cert: forge.pki.certificateToPem(certificate) + forge.pki.certificateToPem(caCertificate),
+        notBefore: notBeforeMs,
+        notAfter: notAfterMs
+    };
+}
+
+function loadLocalUserScript() {
+    const candidates = [
+        path.join(__dirname, 'userScript.js'),
+        path.join(__dirname, '../dist/userScript.js'),
+        path.join(__dirname, '../../../dist/userScript.js')
+    ];
+
+    for (let i = 0; i < candidates.length; i++) {
+        try {
+            if (fs.existsSync(candidates[i])) {
+                return fs.readFileSync(candidates[i], 'utf8');
+            }
+        } catch (_) { }
+    }
+
+    return '';
+}
+
+function decompressBody(buffer, contentEncoding, callback) {
+    const encoding = (contentEncoding || '').toLowerCase();
+    if (encoding.indexOf('gzip') !== -1) {
+        return zlib.gunzip(buffer, callback);
+    }
+    if (encoding.indexOf('deflate') !== -1) {
+        return zlib.inflate(buffer, callback);
+    }
+    callback(null, buffer);
+}
+
+function stripConditionalRequestHeaders(headers) {
+    const cleaned = {};
+    Object.keys(headers || {}).forEach(key => {
+        const lower = key.toLowerCase();
+        if (lower === 'if-none-match' || lower === 'if-modified-since') {
+            return;
+        }
+        cleaned[key] = headers[key];
+    });
+    cleaned['accept-encoding'] = 'identity';
+    return cleaned;
+}
+
+function injectUserScriptTag(html) {
+    const tag = `<script src="${USERSCRIPT_ROUTE}"></script>`;
+    if (/<head(\s[^>]*)?>/i.test(html)) {
+        return html.replace(/<head(\s[^>]*)?>/i, '$&' + tag);
+    }
+    if (/<\/body>/i.test(html)) {
+        return html.replace(/<\/body>/i, tag + '</body>');
+    }
+    return tag + html;
+}
+
+function startServer(options) {
+    const opts = options || {};
+    const caCertPath = opts.caCertPath || '/home/owner/share/tizentubex-ca.crt';
+    const caKeyPath = opts.caKeyPath || '/home/owner/share/tizentubex-ca.key';
+    const certCacheDir = opts.certCacheDir || '/home/owner/share';
+    const backupFilePath = opts.backupPath || path.join(certCacheDir, 'tizentubex-settings-backup.json');
+    const listenPort = opts.port !== undefined ? opts.port : proxyPort;
+    const listenHost = opts.host || (process.platform === 'linux' ? '127.0.0.2' : '127.0.0.1');
+    const nowFn = opts.nowFn || Date.now;
+    const lookupFn = opts.lookupFn || dnsResolver.createLookupFn();
+
     const caCertificate = forge.pki.certificateFromPem(
-        fs.readFileSync('/home/owner/share/tizentube-ca.crt', 'utf8')
+        fs.readFileSync(caCertPath, 'utf8')
     );
 
     const caPrivateKey = forge.pki.privateKeyFromPem(
-        fs.readFileSync('/home/owner/share/tizentube-ca.key', 'utf8')
+        fs.readFileSync(caKeyPath, 'utf8')
     );
 
-    function createHostCertificate(hostname) {
-        const keys = forge.pki.rsa.generateKeyPair(2048);
-        const certificate = forge.pki.createCertificate();
+    const localUserScript = opts.userScript !== undefined ? opts.userScript : loadLocalUserScript();
+    const memoryCerts = {};
 
-        certificate.publicKey = keys.publicKey;
-        certificate.serialNumber = Date.now().toString(16);
-        certificate.validity.notBefore = new Date();
-        certificate.validity.notAfter = new Date();
-        certificate.validity.notAfter = new Date(
-            certificate.validity.notBefore.getTime() + 397 * 24 * 60 * 60 * 1000
-        );
+    function getValidHostCertificate(hostname) {
+        const currentNow = nowFn();
+        const memCached = memoryCerts[hostname];
+        if (isCertificateValidAt(memCached, currentNow)) {
+            return { key: memCached.key, cert: memCached.cert };
+        }
 
-        certificate.setSubject([{ name: 'commonName', value: hostname }]);
-        certificate.setIssuer(caCertificate.subject.attributes);
-        certificate.setExtensions([
-            { name: 'basicConstraints', cA: false, critical: true },
-            {
-                name: 'keyUsage',
-                digitalSignature: true,
-                keyEncipherment: true,
-                critical: true
-            },
-            { name: 'extKeyUsage', serverAuth: true },
-            {
-                name: 'subjectAltName',
-                altNames: [{ type: 2, value: hostname }]
-            },
-            { name: 'subjectKeyIdentifier' },
-            {
-                name: 'authorityKeyIdentifier',
-                keyIdentifier: caCertificate.generateSubjectKeyIdentifier().getBytes()
+        const safeHost = hostname.replace(/[^a-zA-Z0-9.-]/g, '_');
+        const cachePath = path.join(certCacheDir, `tizentubex-host-${safeHost}.json`);
+
+        try {
+            if (fs.existsSync(cachePath)) {
+                const diskCached = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
+                if (isCertificateValidAt(diskCached, currentNow)) {
+                    memoryCerts[hostname] = diskCached;
+                    return { key: diskCached.key, cert: diskCached.cert };
+                }
             }
-        ]);
+        } catch (_) { }
 
-        certificate.sign(caPrivateKey, forge.md.sha256.create());
+        const generated = createHostCertificate(hostname, caCertificate, caPrivateKey, currentNow);
+        if (currentNow >= MIN_VALID_EPOCH) {
+            memoryCerts[hostname] = generated;
+            try {
+                fs.writeFileSync(cachePath, JSON.stringify(generated));
+            } catch (_) { }
+        }
 
         return {
-            key: forge.pki.privateKeyToPem(keys.privateKey),
-            cert: forge.pki.certificateToPem(certificate) + forge.pki.certificateToPem(caCertificate)
+            key: generated.key,
+            cert: generated.cert
         };
     }
 
     function tunnel(hostname, port, clientSocket, initialData) {
-        const targetSocket = net.connect(port, hostname, () => {
-            clientSocket.write(
-                'HTTP/1.1 200 Connection Established\r\n\r\n'
-            );
-
-            if (initialData.length) {
-                targetSocket.write(initialData);
+        lookupFn(hostname, { family: 4 }, (lookupErr, resolvedIp) => {
+            if (lookupErr) {
+                try {
+                    clientSocket.write('HTTP/1.1 502 Bad Gateway\r\n\r\n');
+                    clientSocket.end();
+                } catch (_) { }
+                return;
             }
 
-            clientSocket.pipe(targetSocket);
-            targetSocket.pipe(clientSocket);
-        });
+            const targetSocket = net.connect(Number(port), resolvedIp, () => {
+                clientSocket.write(
+                    'HTTP/1.1 200 Connection Established\r\n\r\n'
+                );
 
-        targetSocket.on('error', () => clientSocket.destroy());
-        clientSocket.on('error', () => targetSocket.destroy());
+                if (initialData && initialData.length) {
+                    targetSocket.write(initialData);
+                }
+
+                clientSocket.pipe(targetSocket);
+                targetSocket.pipe(clientSocket);
+            });
+
+            targetSocket.on('error', () => {
+                try { clientSocket.destroy(); } catch (_) { }
+            });
+            clientSocket.on('error', () => {
+                try { targetSocket.destroy(); } catch (_) { }
+            });
+        });
     }
 
-    const ytCertWWW = createHostCertificate('www.youtube.com');
-    const ytCert = createHostCertificate('youtube.com');
+    function handleMitmHttpRequest(hostname, port, request, response) {
+        const pathname = (request.url || '/').split('?')[0];
+
+        if (pathname === PING_ROUTE) {
+            response.writeHead(200, {
+                'content-type': 'text/plain; charset=utf-8',
+                'access-control-allow-origin': '*',
+                'cache-control': 'no-store',
+                'content-length': '2',
+                'connection': 'close'
+            });
+            return response.end('ok');
+        }
+
+        if (pathname === BACKUP_ROUTE) {
+            if (request.method === 'GET') {
+                try {
+                    if (!fs.existsSync(backupFilePath)) {
+                        response.writeHead(404, { 'content-type': 'application/json', 'content-length': '21', 'connection': 'close' });
+                        return response.end('{"error":"not_found"}');
+                    }
+                    const data = fs.readFileSync(backupFilePath, 'utf8');
+                    response.writeHead(200, {
+                        'content-type': 'application/json; charset=utf-8',
+                        'cache-control': 'no-store',
+                        'content-length': Buffer.byteLength(data, 'utf8'),
+                        'connection': 'close'
+                    });
+                    return response.end(data);
+                } catch (_) {
+                    response.writeHead(500, { 'content-type': 'application/json', 'content-length': '23', 'connection': 'close' });
+                    return response.end('{"error":"read_failed"}');
+                }
+            }
+            if (request.method === 'POST') {
+                const bodyChunks = [];
+                let bodySize = 0;
+                let tooLarge = false;
+                request.on('data', chunk => {
+                    bodySize += chunk.length;
+                    if (bodySize > 262144) {
+                        tooLarge = true;
+                        return;
+                    }
+                    bodyChunks.push(chunk);
+                });
+                request.on('end', () => {
+                    if (tooLarge) {
+                        response.writeHead(413, { 'content-type': 'application/json', 'content-length': '21', 'connection': 'close' });
+                        return response.end('{"error":"too_large"}');
+                    }
+                    try {
+                        const raw = Buffer.concat(bodyChunks).toString('utf8');
+                        JSON.parse(raw);
+                        fs.writeFileSync(backupFilePath, raw, 'utf8');
+                        response.writeHead(200, {
+                            'content-type': 'application/json',
+                            'content-length': '11',
+                            'connection': 'close'
+                        });
+                        return response.end('{"ok":true}');
+                    } catch (_) {
+                        response.writeHead(400, { 'content-type': 'application/json', 'content-length': '24', 'connection': 'close' });
+                        return response.end('{"error":"invalid_json"}');
+                    }
+                });
+                return;
+            }
+        }
+
+        if (pathname === USERSCRIPT_ROUTE) {
+            const scriptBody = localUserScript || '';
+            response.writeHead(200, {
+                'content-type': 'application/javascript; charset=utf-8',
+                'cache-control': 'no-store, no-cache, must-revalidate',
+                'pragma': 'no-cache',
+                'content-length': Buffer.byteLength(scriptBody, 'utf8'),
+                'connection': 'close'
+            });
+            return response.end(scriptBody);
+        }
+
+        if (pathname === AD_BREAK_PATH) {
+            response.writeHead(200, {
+                'content-type': 'application/json; charset=utf-8',
+                'cache-control': 'no-store',
+                'content-length': '2',
+                'connection': 'close'
+            });
+            return response.end('{}');
+        }
+
+        if (isBlockedAdPath(pathname)) {
+            response.writeHead(204, {
+                'cache-control': 'no-store',
+                'content-length': '0',
+                'connection': 'close'
+            });
+            return response.end();
+        }
+
+        const isTvPath = pathname === '/tv' || pathname === '/tv/';
+        const reqHeaders = isTvPath
+            ? stripConditionalRequestHeaders(request.headers)
+            : Object.assign({}, request.headers);
+
+        const httpsModule = parseInt(process.version.split('.')[0].replace('v', ''), 10) >= 13 ? ogHttps : https;
+
+        const targetRequest = httpsModule.request({
+            hostname,
+            port,
+            method: request.method,
+            path: request.url,
+            headers: reqHeaders,
+            servername: hostname,
+            lookup: lookupFn,
+            rejectUnauthorized: true,
+            maxHeaderSize: 1024 * 1024
+        }, targetResponse => {
+            const headers = Object.assign({}, targetResponse.headers);
+            const contentType = String(headers['content-type'] || headers['Content-Type'] || '').toLowerCase();
+            const shouldInjectHtml = isTvPath && targetResponse.statusCode === 200 && contentType.indexOf('text/html') !== -1;
+
+            if (!shouldInjectHtml) {
+                response.writeHead(
+                    targetResponse.statusCode,
+                    headers
+                );
+                return targetResponse.pipe(response);
+            }
+
+            const chunks = [];
+            targetResponse.on('data', chunk => chunks.push(chunk));
+            targetResponse.on('end', () => {
+                const rawBuffer = Buffer.concat(chunks);
+                const contentEncoding = headers['content-encoding'] || headers['Content-Encoding'] || '';
+
+                decompressBody(rawBuffer, contentEncoding, (err, decodedBuffer) => {
+                    if (err) {
+                        response.writeHead(targetResponse.statusCode, headers);
+                        return response.end(rawBuffer);
+                    }
+
+                    let body = decodedBuffer.toString('utf8');
+
+                    Object.keys(headers).forEach(key => {
+                        const lower = key.toLowerCase();
+                        if (
+                            lower === 'content-security-policy' ||
+                            lower === 'content-security-policy-report-only' ||
+                            lower === 'content-length' ||
+                            lower === 'transfer-encoding' ||
+                            lower === 'content-encoding' ||
+                            lower === 'connection' ||
+                            lower === 'etag' ||
+                            lower === 'last-modified' ||
+                            lower === 'cache-control' ||
+                            lower === 'pragma'
+                        ) {
+                            delete headers[key];
+                        }
+                    });
+
+                    headers['content-security-policy'] = [
+                        "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'",
+                        'img-src * https://dearrow-thumb.ajay.app data: blob:',
+                        'media-src * data: blob:',
+                        "script-src * https://sponsor.ajay.app data: blob: 'unsafe-inline' 'unsafe-eval'",
+                        "style-src * data: blob: 'unsafe-inline'",
+                        'connect-src * https://sponsor.ajay.app https://dearrow-thumb.ajay.app https://returnyoutubedislikeapi.com https://api.github.com',
+                        'font-src * data:'
+                    ].join('; ');
+
+                    body = body.replace(
+                        /<meta\b[^>]*http-equiv\s*=\s*["']Content-Security-Policy(?:-Report-Only)?["'][^>]*>/gi,
+                        ''
+                    );
+
+                    body = injectUserScriptTag(body);
+
+                    headers['cache-control'] = 'no-store, no-cache, must-revalidate';
+                    headers['pragma'] = 'no-cache';
+                    headers['content-length'] = Buffer.byteLength(body, 'utf8');
+                    headers['connection'] = 'close';
+                    headers['content-encoding'] = 'identity';
+
+                    response.writeHead(
+                        targetResponse.statusCode,
+                        headers
+                    );
+                    response.end(body);
+                });
+            });
+        });
+
+        targetRequest.on('error', () => {
+            try { response.destroy(); } catch (_) { }
+        });
+
+        request.on('error', () => {
+            try { targetRequest.abort(); } catch (_) { }
+        });
+
+        request.pipe(targetRequest);
+    }
 
     function mitm(hostname, port, clientSocket, initialData) {
+        const hostCert = getValidHostCertificate(hostname);
+
         clientSocket.write(
             'HTTP/1.1 200 Connection Established\r\n\r\n'
         );
 
-        const tlsServer = new tls.Server(
-            hostname === 'www.youtube.com' ? ytCertWWW : ytCert
-        );
+        const tlsServer = new tls.Server(hostCert);
 
         tlsServer.on('secureConnection', clientTlsSocket => {
-            const httpServer = http.createServer(
-                (request, response) => {
-                    const isTvPath =
-                        request.url === '/tv' ||
-                        request.url.startsWith('/tv?');
+            clientTlsSocket.on('error', () => {
+                try { clientTlsSocket.destroy(); } catch (_) { }
+            });
 
-                    const reqHeaders = Object.assign({}, request.headers);
-
-                    if (isTvPath) reqHeaders['accept-encoding'] = 'identity';
-
-                    const httpsModule = parseInt(process.version.split('.')[0].replace('v', '')) >= 13 ? ogHttps : https;
-
-                    const targetRequest = httpsModule.request({
-                        hostname,
-                        port,
-                        method: request.method,
-                        path: request.url,
-                        headers: reqHeaders,
-                        servername: hostname,
-                        rejectUnauthorized: true,
-                        maxHeaderSize: 1024 * 1024
-                    }, targetResponse => {
-                        const headers = Object.assign({}, targetResponse.headers);
-
-                        if (!isTvPath) {
-                            response.writeHead(
-                                targetResponse.statusCode,
-                                headers
-                            );
-
-                            return targetResponse.pipe(response);
-                        }
-
-                        delete headers['content-security-policy'];
-                        delete headers['content-security-policy-report-only'];
-                        headers['content-security-policy'] = [
-                            "default-src * data: blob: 'unsafe-inline' 'unsafe-eval'",
-                            'img-src * https://dearrow-thumb.ajay.app data: blob:',
-                            'media-src * data: blob:',
-                            "script-src * https://cdn.jsdelivr.net https://sponsor.ajay.app data: blob: 'unsafe-inline' 'unsafe-eval'",
-                            "style-src * data: blob: 'unsafe-inline'",
-                            'connect-src * https://cdn.jsdelivr.net https://sponsor.ajay.app https://dearrow-thumb.ajay.app',
-                            'font-src * data:'
-                        ].join('; ');
-
-                        const chunks = [];
-
-                        targetResponse.on('data', chunk => chunks.push(chunk));
-
-                        targetResponse.on('end', () => {
-                            let body = Buffer.concat(chunks).toString('utf8');
-
-                            delete headers['content-length'];
-                            delete headers['transfer-encoding'];
-                            delete headers['content-encoding'];
-                            delete headers['connection'];
-
-                            body = body.replace(
-                                /<meta\b[^>]*http-equiv\s*=\s*["']Content-Security-Policy(?:-Report-Only)?["'][^>]*>/gi,
-                                ''
-                            );
-
-                            body = body.replace('</body>', `<script src="https://cdn.jsdelivr.net/npm/@foxreis/tizentube/dist/userScript.js?ver=${Date.now()}"></script></body>`);
-
-                            headers['content-length'] = Buffer.byteLength(body, 'utf8');
-                            headers['connection'] = 'close';
-                            headers['content-encoding'] = 'identity';
-
-                            response.writeHead(
-                                targetResponse.statusCode,
-                                headers
-                            );
-
-                            response.end(body);
-                        });
-                    });
-
-                    targetRequest.on('error', error => {
-                        response.destroy();
-                    });
-
-                    request.pipe(targetRequest);
-                }
-            );
+            const httpServer = http.createServer((request, response) => {
+                handleMitmHttpRequest(hostname, port, request, response);
+            });
 
             httpServer.emit('connection', clientTlsSocket);
         });
 
         tlsServer.on('tlsClientError', () => {
-            clientSocket.destroy();
+            try { clientSocket.destroy(); } catch (_) { }
+        });
+
+        clientSocket.on('error', () => {
+            try { clientSocket.destroy(); } catch (_) { }
         });
 
         if (initialData && initialData.length) {
@@ -193,14 +511,30 @@ function startServer() {
     }
 
     const proxyServer = http.createServer((request, response) => {
+        if (request.url === PING_ROUTE) {
+            response.writeHead(200, {
+                'content-type': 'text/plain; charset=utf-8',
+                'access-control-allow-origin': '*',
+                'cache-control': 'no-store',
+                'content-length': '2',
+                'connection': 'close'
+            });
+            return response.end('ok');
+        }
+
         const targetUrl = url.parse(request.url);
+        if (isBlockedHost(targetUrl.hostname) || isBlockedAdPath(targetUrl.pathname)) {
+            response.writeHead(403, { 'content-length': '0', 'connection': 'close' });
+            return response.end();
+        }
 
         const targetRequest = http.request({
             hostname: targetUrl.hostname,
             port: targetUrl.port || 80,
             method: request.method,
-            path: targetUrl.pathname + targetUrl.search,
-            headers: request.headers
+            path: (targetUrl.pathname || '/') + (targetUrl.search || ''),
+            headers: request.headers,
+            lookup: lookupFn
         }, targetResponse => {
             response.writeHead(
                 targetResponse.statusCode,
@@ -210,7 +544,9 @@ function startServer() {
             targetResponse.pipe(response);
         });
 
-        targetRequest.on('error', () => response.destroy());
+        targetRequest.on('error', () => {
+            try { response.destroy(); } catch (_) { }
+        });
         request.pipe(targetRequest);
     });
 
@@ -219,7 +555,12 @@ function startServer() {
         const hostname = reqUrl[0];
         const port = reqUrl[1] || 443;
 
-        if (hostname !== 'youtube.com' && !hostname.endsWith('.youtube.com')) {
+        if (isBlockedHost(hostname)) {
+            clientSocket.write('HTTP/1.1 403 Forbidden\r\n\r\n');
+            return clientSocket.end();
+        }
+
+        if (hostname !== 'www.youtube.com' && hostname !== 'youtube.com') {
             return tunnel(
                 hostname,
                 Number(port),
@@ -236,7 +577,35 @@ function startServer() {
         );
     });
 
-    proxyServer.listen(proxyPort, '0.0.0.0');
+    proxyServer.on('connection', function (socket) {
+        if (socket.remoteAddress && !isLoopbackAddress(socket.remoteAddress)) {
+            try { socket.destroy(); } catch (_) { }
+        }
+    });
+
+    var fellBackToAnyHost = false;
+    proxyServer.on('error', function (err) {
+        if (!fellBackToAnyHost && err && err.code === 'EADDRNOTAVAIL' && listenHost !== '0.0.0.0') {
+            fellBackToAnyHost = true;
+            proxyServer.listen(listenPort, '0.0.0.0');
+        }
+    });
+
+    proxyServer.listen(listenPort, listenHost);
+    proxyServer.getValidHostCertificate = getValidHostCertificate;
+    return proxyServer;
 }
+
+startServer.isBlockedHost = isBlockedHost;
+startServer.isBlockedAdPath = isBlockedAdPath;
+startServer.isLoopbackAddress = isLoopbackAddress;
+startServer.stripConditionalRequestHeaders = stripConditionalRequestHeaders;
+startServer.injectUserScriptTag = injectUserScriptTag;
+startServer.isCertificateValidAt = isCertificateValidAt;
+startServer.createHostCertificate = createHostCertificate;
+startServer.MIN_VALID_EPOCH = MIN_VALID_EPOCH;
+startServer.USERSCRIPT_ROUTE = USERSCRIPT_ROUTE;
+startServer.PING_ROUTE = PING_ROUTE;
+startServer.BACKUP_ROUTE = BACKUP_ROUTE;
 
 module.exports = startServer;

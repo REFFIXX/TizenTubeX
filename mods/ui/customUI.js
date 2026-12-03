@@ -59,20 +59,22 @@ function applyPatches() {
                     }
                 )
             }
-        }
+        };
 
         const settingActionGroup = functions.find(func => {
             return func.rhs.includes('TRANSPORT_CONTROLS_BUTTON_TYPE_PLAYBACK_SETTINGS');
-        }).left.split('.')[1];
+        })?.left?.split('.')[1];
 
         if (!settingActionGroup) return inst;
 
         const origSettingActionGroup = inst[settingActionGroup];
-        if (configRead('enableMPButton')) {
+        if (configRead('enableMPButton') && origSettingActionGroup) {
             inst[settingActionGroup] = function () {
                 const res = origSettingActionGroup.apply(this, arguments);
                 const idx = res.findIndex(item => item.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_PLAYBACK_SETTINGS');
-                res.find(item => item.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_PIP') || res.splice(idx, 0, pipCommand);
+                if (idx !== -1 && !res.find(item => item.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_PIP')) {
+                    res.splice(idx, 0, pipCommand);
+                }
                 return res;
             };
         }
@@ -85,7 +87,8 @@ function applyPatches() {
                     return true;
                 }
             }
-        }).left.split('.')[1];
+            return false;
+        })?.left?.split('.')[1];
 
         const nextButtonName = functions.find(func => {
             if (func.rhs.includes('skipPreviousButton')) {
@@ -95,56 +98,55 @@ function applyPatches() {
                     return true;
                 }
             }
-        }).left.split('.')[1];
+            return false;
+        })?.left?.split('.')[1];
 
-        const engagementActionButton = functions.find(func => func.rhs.includes('props.data.engagementActions')).left.split('.')[1];
+        const engagementActionButton = functions.find(func => func.rhs.includes('props.data.engagementActions'))?.left?.split('.')[1];
 
-        if (engagementActionButton && configRead('enableSpeedControlsButton')) {
+        if (engagementActionButton && inst[engagementActionButton]) {
             const origEngagementActionButton = inst[engagementActionButton];
+            const enableSpeedCtrl = configRead('enableSpeedControlsButton');
+            const hideSuperThanks = !configRead('enableSuperThanksButton');
+            const hideAIAsk = !configRead('enableAIAskButton');
+
             inst[engagementActionButton] = function () {
-                const res = origEngagementActionButton.apply(this, arguments);
-                res.find(item => item.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPEED') || res.push({
-                    type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPEED',
-                    button: {
-                        buttonRenderer: ButtonRenderer(
-                            false,
-                            t('player.playbackSpeed.button'),
-                            'SPEEDOMETER',
-                            {
-                                customAction:
+                let res = origEngagementActionButton.apply(this, arguments);
+                if (!Array.isArray(res)) return res;
+
+                if (enableSpeedCtrl && !res.find(item => item.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPEED')) {
+                    res.push({
+                        type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPEED',
+                        button: {
+                            buttonRenderer: ButtonRenderer(
+                                false,
+                                t('player.playbackSpeed.button'),
+                                'SPEEDOMETER',
                                 {
-                                    action: 'TT_SPEED_SETTINGS_SHOW',
+                                    customAction: {
+                                        action: 'TT_SPEED_SETTINGS_SHOW',
+                                    }
                                 }
-                            }
-                        )
-                    }
-                });
+                            )
+                        }
+                    });
+                }
+
+                if (hideSuperThanks) {
+                    res = res.filter(item =>
+                        item.type !== 'TRANSPORT_CONTROLS_BUTTON_TYPE_SUPER_THANKS' &&
+                        item.type !== 'TRANSPORT_CONTROLS_BUTTON_TYPE_SHOPPING'
+                    );
+                }
+
+                if (hideAIAsk) {
+                    res = res.filter(item => item.type !== 'TRANSPORT_CONTROLS_BUTTON_TYPE_YOUCHAT_BUTTON');
+                }
+
                 return res;
-            }
+            };
         }
 
-        if (!configRead('enableSuperThanksButton')) {
-            const origEngagementActionButton = inst[engagementActionButton];
-            inst[engagementActionButton] = function () {
-                const res = origEngagementActionButton.apply(this, arguments);
-                const superThanksFiltered = res.filter(item => item.type !== 'TRANSPORT_CONTROLS_BUTTON_TYPE_SUPER_THANKS');
-                const shoppingFiltered = superThanksFiltered.filter(item => item.type !== 'TRANSPORT_CONTROLS_BUTTON_TYPE_SHOPPING');
-                return shoppingFiltered;
-            }
-        }
-        
-        if (!configRead('enableAIAskButton')) {
-            const origEngagementActionButton = inst[engagementActionButton];
-            inst[engagementActionButton] = function () {
-                const res = origEngagementActionButton.apply(this, arguments);
-                const superThanksFiltered = res.filter(item => item.type !== 'TRANSPORT_CONTROLS_BUTTON_TYPE_YOUCHAT_BUTTON');
-                const shoppingFiltered = superThanksFiltered.filter(item => item.type !== 'TRANSPORT_CONTROLS_BUTTON_TYPE_YOUCHAT_BUTTON');
-                return shoppingFiltered;
-            }
-        }
-
-        if (configRead('enablePreviousNextButtons')) {
-            if (!previousButtonName || !nextButtonName) return inst;
+        if (configRead('enablePreviousNextButtons') && previousButtonName && nextButtonName) {
             inst[previousButtonName] = function () {
                 return ButtonRenderer(
                     false,
@@ -155,8 +157,8 @@ function applyPatches() {
                             signal: 'PLAYER_PLAY_PREVIOUS'
                         }
                     }
-                )
-            }
+                );
+            };
 
             inst[nextButtonName] = function () {
                 return ButtonRenderer(
@@ -168,9 +170,8 @@ function applyPatches() {
                             signal: 'PLAYER_PLAY_NEXT'
                         }
                     }
-                )
-            }
-
+                );
+            };
         }
 
         return inst;
@@ -181,7 +182,6 @@ function applyPatches() {
         window._yttv[methods[0]] = YtlrPlayerActionsContainer;
     }
 }
-
 
 if (document.readyState === 'complete' || document.readyState === 'interactive') {
     applyPatches();

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>TizenTubeX Starter</title>
+<style>
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #221F22;
+    color: #FCFCFA;
+    font-family: Roboto, Arial, Helvetica, sans-serif;
+  }
+  #main {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  h1 {
+    font-size: 76px;
+    font-weight: 800;
+    letter-spacing: -1.5px;
+    margin: 0;
+  }
+  .accent {
+    color: #FF6188;
+  }
+  #status {
+    font-size: 28px;
+    color: #C1C0C0;
+    margin-top: 24px;
+    text-align: center;
+    max-width: 1400px;
+    white-space: pre-line;
+  }
+  .bar-wrap {
+    width: 340px;
+    height: 5px;
+    margin-top: 28px;
+    background: #2D2A2E;
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid #403E41;
+    position: relative;
+  }
+  .bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    width: 45%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #FF6188, #FC9867, #FFD866, #78DCE8, #AB9DF2);
+    animation: slide 1.4s ease-in-out infinite;
+  }
+  @keyframes slide {
+    0% { left: -45%; }
+    100% { left: 100%; }
+  }
+</style>
+</head>
+<body>
+<div id="main">
+  <h1>TizenTube<span class="accent">X</span> Starter</h1>
+  <div class="bar-wrap"><div class="bar"></div></div>
+  <div id="status">Starting proxy service…</div>
+</div>
+<script>
+"use strict";
+
+var TARGET_APP_ID = "ttx9K4m2P7.TizenTubeX";
+var PKG_ID = tizen.application.getCurrentApplication().appInfo.packageId;
+var SERVICE_ID = PKG_ID + ".StarterService";
+var PING_URLS = [
+  "http://127.0.0.2:8201/__tizentubex__/ping",
+  "http://127.0.0.1:8201/__tizentubex__/ping"
+];
+var MAX_WAIT_MS = 18000;
+var statusEl = document.getElementById("status");
+var barWrapEl = document.querySelector(".bar-wrap");
+var activeWrtService = null; // Keep strong reference so Tizen 9/10 wrt:service doesn't GC it
+var canRetry = false;
+
+function setStatus(text, isError) {
+  statusEl.textContent = text;
+  statusEl.style.color = isError ? "#FF6188" : "#C1C0C0";
+}
+
+function showBlockedDiagnostic(reason) {
+  canRetry = true;
+  if (barWrapEl) barWrapEl.style.display = "none";
+  setStatus(
+    reason + "\nTizenTubeX will not fall back to stock YouTube with ads.\n\nPress OK / Enter to Retry  •  Press Back to Exit",
+    true
+  );
+}
+
+function startService(done) {
+  canRetry = false;
+  if (barWrapEl) barWrapEl.style.display = "block";
+  // Try Tizen 9/10 wrt:service first if available, then fall back to launchAppControl (Tizen 6-8)
+  try {
+    if (typeof tizen !== "undefined" && typeof require === "function") {
+      var wrt = require("wrt:service");
+      if (wrt && typeof wrt.Service === "function") {
+        activeWrtService = new wrt.Service(SERVICE_ID);
+        activeWrtService.start(function () { done(); }, function () { launchViaAppControl(done); });
+        return;
+      }
+    }
+  } catch (_) {}
+  launchViaAppControl(done);
+}
+
+function launchViaAppControl(done) {
+  try {
+    tizen.application.launchAppControl(
+      new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/service"),
+      SERVICE_ID,
+      function () { done(); },
+      function (err) {
+        setStatus("Service launch notice: " + (err && err.message ? err.message : "retrying") + "\nChecking proxy…", false);
+        done();
+      }
+    );
+  } catch (e) {
+    done();
+  }
+}
+
+function waitForProxy(startedAt, attempt, onReady) {
+  var pingUrl = PING_URLS[attempt % PING_URLS.length];
+  fetch(pingUrl, { cache: "no-store" })
+    .then(function (r) {
+      if (r.ok) return onReady();
+      throw new Error("HTTP " + r.status);
+    })
+    .catch(function () {
+      if (Date.now() - startedAt > MAX_WAIT_MS) {
+        return showBlockedDiagnostic("Proxy service did not respond on :8201.");
+      }
+      setTimeout(function () { waitForProxy(startedAt, attempt + 1, onReady); }, 250);
+    });
+}
+
+function launchTizenTubeX() {
+  setStatus("Proxy ready. Launching TizenTubeX…", false);
+  tizen.application.launch(
+    TARGET_APP_ID,
+    function () {
+      setTimeout(function () {
+        try {
+          tizen.application.getCurrentApplication().exit();
+        } catch (_) {}
+      }, 1500);
+    },
+    function (err) {
+      showBlockedDiagnostic("Failed to launch " + TARGET_APP_ID + ": " + (err && err.message ? err.message : "unknown error"));
+    }
+  );
+}
+
+function bootStarter() {
+  setStatus("Starting proxy service…", false);
+  startService(function () {
+    setStatus("Waiting for TizenTubeX proxy (:8201)…", false);
+    waitForProxy(Date.now(), 0, launchTizenTubeX);
+  });
+}
+
+document.addEventListener("keydown", function (e) {
+  if (e.keyCode === 13 && canRetry) {
+    bootStarter();
+  } else if (e.keyCode === 10009 || e.keyCode === 27) {
+    try {
+      tizen.application.getCurrentApplication().exit();
+    } catch (_) {}
+  }
+});
+
+bootStarter();
+</script>
+</body>
+</html>

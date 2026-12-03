@@ -3,12 +3,22 @@ const fs = require('fs');
 const path = require('path');
 const { XMLParser, XMLBuilder } = require('fast-xml-parser');
 
+// Tizen 9/10 run web services in a Node 20 wrt-service VM wrapper that does not always define CommonJS globals.
+const runtimeCompatBanner = [
+    '/* Tizen 9/10 service runtime compat banner */',
+    "if (typeof __dirname === 'undefined') { try { global.__dirname = process.cwd(); } catch (e) { global.__dirname = '.'; } }",
+    "if (typeof __filename === 'undefined') { global.__filename = __dirname + '/index.js'; }",
+    "if (typeof module === 'undefined') { global.module = { exports: {} }; }",
+    "if (typeof exports === 'undefined') { global.exports = module.exports; }",
+    ''
+].join('\n');
+
 async function build() {
     const { code } = await ncc(path.join(__dirname, 'transpiled/index.js'), {
         minify: false
     });
 
-    const fixedCode = code.replace(
+    const fixedCode = runtimeCompatBanner + code.replace(
         /if\s*\(\/.*?\/i?\.exec\(urlStr\)\)\s*\{\s*urlStr\s*=\s*new\s+URL\(urlStr\)\.toString\(\);\s*\}/g,
         ''
     ).replace(
@@ -81,5 +91,5 @@ if (process.argv[2] === 'remove-cobalt-flags') {
 } else if (process.argv[2] === 'set-cobalt-proxy') {
     const configXml = fs.readFileSync(path.join(__dirname, '../config.xml'), 'utf8');
     fs.writeFileSync(path.join(__dirname, '../config.xml.bak'), configXml);
-    fs.writeFileSync(path.join(__dirname, '../config.xml'), configXml.replace('http://127.0.0.2:8101', 'http://tizentube:8101'));
+    fs.writeFileSync(path.join(__dirname, '../config.xml'), configXml.replace('http://127.0.0.2:8201', 'http://tizentube:8201'));
 } else build();

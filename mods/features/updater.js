@@ -6,7 +6,7 @@ import { t } from 'i18next';
 
 // If TizenTube is not running on Cobalt, do nothing
 // Add a timeout since reloading the home page while the updater pop up is shown causes the pop up to instantly disappear.
-setTimeout(() => {
+const updateTimer = setTimeout(() => {
     if (window.h5vcc && window.h5vcc.tizentube && configRead('enableUpdater')) {
         const currentEpoch = Math.floor(Date.now() / 1000);
         if (configRead('dontCheckUpdateUntil') > currentEpoch) {
@@ -14,9 +14,10 @@ setTimeout(() => {
         } else checkForUpdates();
     }
 }, 2500);
+if (updateTimer && typeof updateTimer.unref === 'function') updateTimer.unref();
 
 function getLatestRelease() {
-    return fetch('https://api.github.com/repos/reisxd/TizenTubeCobalt/releases/latest')
+    return fetch('https://api.github.com/repos/REFFIXX/TizenTubeX/releases/latest')
         .then(response => {
             if (!response.ok) {
                 throw new Error('Network response was not ok');
@@ -26,6 +27,7 @@ function getLatestRelease() {
 }
 
 function checkForUpdates(showNoUpdateToast) {
+    if (!window.h5vcc?.tizentube?.GetVersion) return;
     const currentAppVersion = window.h5vcc.tizentube.GetVersion();
     const currentEpoch = Math.floor(Date.now() / 1000);
 

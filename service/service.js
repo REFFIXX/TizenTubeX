@@ -13,7 +13,7 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 
-const PORT = global.isTizenTube ? 8095 : 8085;
+const PORT = global.isTizenTube ? 8195 : 8085;
 const apps = {
     "YouTube": {
         name: "YouTube",
@@ -32,13 +32,13 @@ const apps = {
                     [
                         new tizen.ApplicationControlData("module", [JSON.stringify(
                             {
-                                moduleName: '@foxreis/tizentube',
+                                moduleName: '@reffixx/tizentubex',
                                 moduleType: 'npm',
                                 args: launchData
                             }
                         )])
                     ]
-                ), `${tbPackageId}.${global.isTizenTube ? 'TizenTubeStandalone' : 'TizenBrewStandalone'}`);
+                ), `${tbPackageId}.${global.isTizenTube ? 'TizenTubeX' : 'TizenBrewStandalone'}`);
         }
     }
 };
@@ -47,10 +47,10 @@ const dialServer = new dial.Server({
     expressApp: app,
     port: PORT,
     prefix: "/dial",
-    manufacturer: 'Reis Can',
-    modelName: 'TizenBrew',
-    friendlyName: `TizenTube (${tizen.systeminfo.getCapability('http://tizen.org/system/model_name')})`,
-    uuid: uuid.v5(tizen.systeminfo.getCapability('http://tizen.org/system/tizenid'), '4bcbc514-bdd6-4163-8215-316526fd1d9b'),
+    manufacturer: 'REFFIXX',
+    modelName: 'TizenTubeX',
+    friendlyName: `TizenTubeX (${tizen.systeminfo.getCapability('http://tizen.org/system/model_name')})`,
+    uuid: uuid.v5(tizen.systeminfo.getCapability('http://tizen.org/system/tizenid'), '9c4e7f21-6a83-4d90-b5e2-71c84a90e3f1'),
     delegate: {
         getApp(appName) {
             return apps[appName];
@@ -63,28 +63,32 @@ const dialServer = new dial.Server({
                     const parts = cur.split('=');
                     const key = parts[0];
                     const value = parts[1];
-                
+
                     if (typeof value !== 'undefined') {
                         acc[key] = value;
                     } else {
                         acc[key] = '';
                     }
-                
+
                     return acc;
                 }, {});
-                
+
                 if (parsedData.yumi) {
                     app.additionalData = parsedData;
-                    app.state = "running"
+                    app.state = "running";
+                    app.pid = app.pid || "run";
                     callback("");
                     return;
                 }
-                app.pid = "run";
+                const wasRunning = app.state === "running";
+                app.pid = app.pid || "run";
                 app.state = "starting";
-                app.launch(launchData);
+                if (!wasRunning || launchData) {
+                    app.launch(launchData);
+                }
                 app.state = "running";
             }
-            callback(app.pid);
+            callback(app ? app.pid : "run");
         },
         stopApp(appName, pid, callback) {
             console.log(`Got request to stop ${appName} with pid: ${pid}`);
@@ -100,12 +104,11 @@ const dialServer = new dial.Server({
     }
 });
 
-
 setInterval(() => {
     tizen.application.getAppsContext((appsContext) => {
         const tbPackageId = tizen.application.getAppInfo().packageId;
-        const app = appsContext.find(app => app.appId === `${tbPackageId}.${global.isTizenTube ? 'TizenTubeStandalone' : 'TizenBrewStandalone'}`);
-        if (!app) {
+        const runningApp = appsContext.find(a => a.appId === `${tbPackageId}.${global.isTizenTube ? 'TizenTubeX' : 'TizenBrewStandalone'}`);
+        if (!runningApp) {
             apps["YouTube"].state = "stopped";
             apps["YouTube"].pid = null;
             apps["YouTube"].additionalData = {};

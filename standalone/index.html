@@ -21,12 +21,13 @@
 
         .progress-container {
             position: relative;
-            width: 300px;
-            height: 4px;
-            margin-top: 40px;
-            background-color: rgba(25, 118, 210, 0.3);
-            border-radius: 2px;
+            width: 340px;
+            height: 5px;
+            margin-top: 32px;
+            background-color: #2D2A2E;
+            border-radius: 999px;
             overflow: hidden;
+            border: 1px solid #403E41;
         }
 
         .progress-bar {
@@ -34,8 +35,31 @@
             top: 0;
             left: 0;
             height: 100%;
-            background-color: #1976D2;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #FF6188, #FC9867, #FFD866, #78DCE8, #AB9DF2);
             animation: indeterminate-bar 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+        }
+
+        .brand-title {
+            color: #FCFCFA;
+            font-size: 82px;
+            font-weight: 700;
+            letter-spacing: -1.5px;
+            font-family: Roboto, Noto Sans CJK ZH-HK, Noto Sans Thai, Arial, Helvetica, sans-serif;
+            margin: 0;
+        }
+
+        .brand-accent {
+            color: #FF6188;
+        }
+
+        .brand-subtitle {
+            color: #939293;
+            font-size: 20px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-family: Roboto, Arial, Helvetica, sans-serif;
+            margin-top: 12px;
         }
     </style>
     <script>
@@ -63,8 +87,30 @@
         const pkgId = tizen.application.getCurrentApplication().appInfo.packageId;
 
         const serviceId = pkgId + ".StandaloneService";
+        let pollAttempts = 0;
+        const MAX_POLL_ATTEMPTS = 50;
+        let canRetry = false;
+
+        function showError(msg) {
+            canRetry = true;
+            const bar = document.querySelector(".progress-container");
+            const status = document.getElementById("splash-status");
+            if (bar) bar.style.display = "none";
+            if (status) {
+                status.style.color = "#FF6188";
+                status.textContent = msg + " — Press OK / Enter to Retry or Back to Exit";
+            }
+        }
 
         function useInjectorOrProxy() {
+            canRetry = false;
+            const bar = document.querySelector(".progress-container");
+            const status = document.getElementById("splash-status");
+            if (bar) bar.style.display = "block";
+            if (status) {
+                status.style.color = "#939293";
+                status.textContent = "Monokai Edition";
+            }
             const data = tizen.application.getCurrentApplication().getRequestedAppControl().appControl.data;
             let args;
             try {
@@ -73,35 +119,59 @@
             } catch (e) {
                 // Do nothing.
             }
-            fetch('http://localhost:8100/tizentube/getState')
+            fetch('http://localhost:8200/tizentubex/getState')
                 .then(r => r.json())
                 .then(res => {
                     if (res.canConnectToDaemon && !res.isConnecting) {
-                        fetch(`http://localhost:8100/tizentube/debugger${args ? `?${args}` : ''}`);
+                        fetch(`http://localhost:8200/tizentubex/debugger${args ? `?${args}` : ''}`);
                         tizen.application.getCurrentApplication().exit();
-                    } else if (!res.canConnectToDaemon) location.href = `http://localhost:8100/tv?additionalDataUrl=http%3A%2F%2Flocalhost%3A8100%2Fdial%2Fapps%2FYouTube${args ? `&${args}` : ''}`
-                }).catch(() => window.location.reload());
+                    } else if (!res.canConnectToDaemon) {
+                        location.href = `http://localhost:8200/tv?additionalDataUrl=http%3A%2F%2Flocalhost%3A8195%2Fdial%2Fapps%2FYouTube${args ? `&${args}` : ''}`;
+                    }
+                }).catch(() => {
+                    pollAttempts++;
+                    if (pollAttempts >= MAX_POLL_ATTEMPTS) {
+                        showError("TizenTubeX service not responding on :8200");
+                        return;
+                    }
+                    setTimeout(useInjectorOrProxy, 300);
+                });
         }
 
-        tizen.application.launchAppControl(
-            new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/service"),
-            serviceId,
-            function () {
-                useInjectorOrProxy();
-            },
-            function (e) {
-                alert("Launch Service failed: " + e.message);
+        function startBoot() {
+            pollAttempts = 0;
+            tizen.application.launchAppControl(
+                new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/service"),
+                serviceId,
+                function () {
+                    useInjectorOrProxy();
+                },
+                function (e) {
+                    showError("Launch Service failed: " + (e && e.message ? e.message : "unknown error"));
+                }
+            );
+        }
+
+        document.addEventListener("keydown", function (e) {
+            if (e.keyCode === 13 && canRetry) {
+                startBoot();
+            } else if (e.keyCode === 10009 || e.keyCode === 27) {
+                try { tizen.application.getCurrentApplication().exit(); } catch (_) {}
             }
-        );
+        });
+
+        if (document.readyState === "loading") {
+            window.addEventListener("DOMContentLoaded", startBoot);
+        } else {
+            startBoot();
+        }
     </script>
 </head>
 
 <body
-    style="background-color: #0f0f0f; display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; margin: 0;">
-    <h1
-        style="color: #FFFFFF; font-size: 80px; font-family: Roboto,Noto Sans CJK ZH-HK,Noto Sans Thai,Arial,Helvetica,sans-serif; margin: 0;">
-        TizenTube
-    </h1>
+    style="background-color: #221F22; display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; margin: 0;">
+    <h1 class="brand-title">TizenTube<span class="brand-accent">X</span></h1>
+    <div id="splash-status" class="brand-subtitle">Monokai Edition</div>
     <div class="progress-container">
         <div class="progress-bar"></div>
     </div>

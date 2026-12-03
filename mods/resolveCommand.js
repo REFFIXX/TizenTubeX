@@ -4,10 +4,11 @@ import modernUI, { optionShow } from './ui/settings.js';
 import { speedSettings } from './ui/speedUI.js';
 import { showToast, buttonItem, showModal, QrCodeRenderer, overlayPanelItemListRenderer, overlayMessageRenderer } from './ui/ytUI.js';
 import checkForUpdates from './features/updater.js';
-import { t } from 'i18next';
+import { t, changeLanguage } from 'i18next';
 import { requestNextAndNavigateChannel, getFeedbackPanelTokens, sendFeedbackToken } from './utils/innerTubeCalls.js';
 import qrcode from 'qrcode-npm';
 import showGuideSettings from './ui/sidebarModification.js';
+import { applyRememberedPosition } from './features/resumePosition.js';
 
 export default function resolveCommand(cmd, _) {
     // resolveCommand function is pretty OP, it can do from opening modals, changing client settings and way more.
@@ -28,14 +29,51 @@ export function findFunction(funcName) {
     }
 }
 
-// Patch resolveCommand to be able to change TizenTube settings
+// Patch resolveCommand to be able to change TizenTubeX settings
+// Hold back Shorts pivot commands fired merely by focusing the sidebar item (#721 / PR #722)
+let pendingShortsCommand = null;
+let shortsKeyListenerAdded = false;
+let shortsReplayUntil = 0;
+
+function guardShortsFocusKeys() {
+    if (shortsKeyListenerAdded || typeof window === 'undefined') return;
+    shortsKeyListenerAdded = true;
+    window.addEventListener('keydown', (e) => {
+        if (e.keyCode === 13 && pendingShortsCommand) {
+            const pending = pendingShortsCommand;
+            pendingShortsCommand = null;
+            shortsReplayUntil = Date.now() + 3000;
+            setTimeout(pending, 150);
+        } else if (e.keyCode !== 13) {
+            pendingShortsCommand = null;
+            shortsReplayUntil = 0;
+        }
+    }, true);
+}
+
+function isShortsPivotCommand(cmd) {
+    return cmd?.reelWatchEndpoint?.watchEndpointSource === 'REEL_WATCH_ENDPOINT_SOURCE_SHORTS_PIVOT_BAR';
+}
 
 export function patchResolveCommand() {
+    guardShortsFocusKeys();
     for (const key in window._yttv) {
         if (window._yttv[key] && window._yttv[key].instance && window._yttv[key].instance.resolveCommand) {
-
             const ogResolve = window._yttv[key].instance.resolveCommand;
-            window._yttv[key].instance.resolveCommand = function (cmd, _) {
+            if (ogResolve.isPatchedByTizenTubeX) continue;
+
+            const patchedResolve = function (cmd, _) {
+                if (!cmd) return ogResolve.call(this, cmd, _);
+                if (cmd && isShortsPivotCommand(cmd) && Date.now() > shortsReplayUntil) {
+                    pendingShortsCommand = () => ogResolve.call(this, cmd, _);
+                    return true;
+                }
+                if (cmd?.startInlinePlaybackCommand) {
+                    const watchDefault = document.querySelector('ytlr-watch-default');
+                    const isWatching = location.hash.includes('/watch') ||
+                        (watchDefault && watchDefault.getAttribute('hybridnavfocusable') === 'true');
+                    if (isWatching) return false;
+                }
                 if (cmd.setClientSettingEndpoint) {
                     // Command to change client settings. Use TizenTube configuration to change settings.
                     for (const settings of cmd.setClientSettingEndpoint.settingDatas) {
@@ -57,7 +95,12 @@ export function patchResolveCommand() {
                             const lang = settings.stringValue;
                             const date = new Date();
                             date.setFullYear(date.getFullYear() + 10);
-                            document.cookie = `PREF=hl=${lang}; expires=${date.toUTCString()};`;
+                            const expires = date.toUTCString();
+                            document.cookie = `PREF=hl=${lang}; expires=${expires}; path=/; domain=.youtube.com`;
+                            document.cookie = `PREF=hl=${lang}; expires=${expires}; path=/`;
+                            try {
+                                if (typeof changeLanguage === 'function') changeLanguage(lang);
+                            } catch (_) {}
                             resolveCommand({
                                 signalAction: {
                                     signal: 'RELOAD_PAGE'
@@ -154,8 +197,9 @@ export function patchResolveCommand() {
                     }
                 } else if (cmd?.watchEndpoint?.videoId) {
                     window.isPipPlaying = false;
+                    applyRememberedPosition(cmd.watchEndpoint);
                     const ytlrPlayerContainer = document.querySelector('ytlr-player-container');
-                    ytlrPlayerContainer.style.removeProperty('z-index');
+                    if (ytlrPlayerContainer) ytlrPlayerContainer.style.removeProperty('z-index');
                 }
 
                 if (cmd.customAction) return window._yttv[key].instance.resolveCommand(cmd, _);
@@ -190,7 +234,9 @@ export function patchResolveCommand() {
                 }
 
                 return ogResolve.call(this, cmd, _);
-            }
+            };
+            patchedResolve.isPatchedByTizenTubeX = true;
+            window._yttv[key].instance.resolveCommand = patchedResolve;
         }
     }
 }
@@ -236,15 +282,15 @@ function customAction(action, parameters) {
             window.h5vcc.tizentube.EnterPIP();
             break;
         case 'SHOW_TOAST':
-            showToast('TizenTube', parameters);
+            showToast('TizenTubeX', parameters);
             break;
         case 'ADD_TO_QUEUE':
             window.queuedVideos.videos.push(parameters);
-            showToast('TizenTube', t('toasts.videoAddedToQueue'));
+            showToast('TizenTubeX', t('toasts.videoAddedToQueue'));
             break;
         case 'CLEAR_QUEUE':
             window.queuedVideos.videos = [];
-            showToast('TizenTube', t('toasts.videoQueueCleared'));
+            showToast('TizenTubeX', t('toasts.videoQueueCleared'));
             break;
         case 'CHECK_FOR_UPDATES':
             checkForUpdates(true);
@@ -266,9 +312,9 @@ function customAction(action, parameters) {
                             signal: 'POPUP_BACK'
                         }
                     });
-                    showToast('TizenTube', t('toasts.feedbackSent'));
+                    showToast('TizenTubeX', t('toasts.feedbackSent'));
                 })
-                .catch(err => console.error('TizenTube: failed to send feedback:', err));
+                .catch(err => console.error('TizenTubeX: failed to send feedback:', err));
             break;
         case 'SHARE':
             const videoPlayer = document.querySelector('.html5-video-player');
@@ -317,11 +363,51 @@ function customAction(action, parameters) {
             showToast(t('toasts.sidebarContentsUpdated.title'), t('toasts.sidebarContentsUpdated.subtitle'));
             break;
         case 'SCREEN_OFF':
+            window.__ttxHiddenByScreenOff = [];
             for (const child of document.body.children) {
-                if (child.tagName.toLowerCase() === 'script' || child.tagName.toLowerCase() === 'svg') continue;
+                const tag = child.tagName.toLowerCase();
+                if (tag === 'script' || tag === 'svg' || tag === 'style') continue;
+                if (child.classList?.contains('ytaf-ui-container')) continue;
+                const prevDisplay = child.style.display;
+                const prevPriority = child.style.getPropertyPriority('display');
+                if (prevDisplay === 'none') continue;
+                window.__ttxHiddenByScreenOff.push({ el: child, prevDisplay, prevPriority });
                 child.style.setProperty('display', 'none', 'important');
             }
             window.screenTurnedOffAt = Date.now();
+            break;
+        case 'BACKUP_SETTINGS': {
+            const rawCfg = window.localStorage['ytaf-configuration'] || '{}';
+            fetch('/__tizentubex__/backup', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: rawCfg
+            })
+                .then(res => {
+                    if (!res.ok) throw new Error('Backup failed');
+                    showToast('TizenTubeX', t('toasts.backupSaved'));
+                })
+                .catch(() => showToast('TizenTubeX', t('toasts.backupFailed')));
+            break;
+        }
+        case 'RESTORE_SETTINGS':
+            fetch('/__tizentubex__/backup')
+                .then(res => {
+                    if (!res.ok) throw new Error('No backup');
+                    return res.json();
+                })
+                .then(data => {
+                    if (!data || typeof data !== 'object') throw new Error('Invalid backup');
+                    window.localStorage['ytaf-configuration'] = JSON.stringify(data);
+                    showToast('TizenTubeX', t('toasts.backupRestored'));
+                    setTimeout(() => location.reload(), 1200);
+                })
+                .catch(() => showToast('TizenTubeX', t('toasts.backupNotFound')));
+            break;
+        case 'RESET_SETTINGS':
+            delete window.localStorage['ytaf-configuration'];
+            showToast('TizenTubeX', t('toasts.settingsReset'));
+            setTimeout(() => location.reload(), 1200);
             break;
     }
 }

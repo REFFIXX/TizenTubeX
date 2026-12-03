@@ -24,7 +24,8 @@ function pollForPlayer() {
     const playerElement = document.querySelector(SELECTORS.PLAYER);
 
     if (!playerElement) {
-        setTimeout(pollForPlayer, PLAYER_POLL_MS);
+        const timer = setTimeout(pollForPlayer, PLAYER_POLL_MS);
+        if (timer && typeof timer.unref === 'function') timer.unref();
         return;
     }
 

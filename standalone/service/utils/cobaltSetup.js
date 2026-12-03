@@ -4,7 +4,9 @@ const { createHash } = require('crypto');
 const { join } = require('path');
 const ogPath = '/usr/apps/com.samsung.tv.cobalt/content/app/cobalt/content';
 const oldTizenPath = '/usr/apps/com.samsung.tv.cobalt/content/data';
-const newPath = '/home/owner/share/tizentube-content';
+const newPath = '/home/owner/share/tizentubex-content';
+const caCertPath = '/home/owner/share/tizentubex-ca.crt';
+const caKeyPath = '/home/owner/share/tizentubex-ca.key';
 
 function copyRecursiveSync(src, dest) {
     const exists = existsSync(src);
@@ -25,7 +27,7 @@ function copyRecursiveSync(src, dest) {
 
 function copyCobaltContent() {
     const pathToUse = existsSync(ogPath) ? ogPath : (existsSync(oldTizenPath) ? oldTizenPath : null);
-    if (!existsSync(pathToUse)) return false;
+    if (!pathToUse || !existsSync(pathToUse)) return false;
     try {
         if (existsSync(newPath)) return true;
         copyRecursiveSync(pathToUse, newPath);
@@ -37,20 +39,36 @@ function copyCobaltContent() {
 
 function createX509Certificate() {
     try {
-        if (existsSync('/home/owner/share/tizentube-ca.crt') && existsSync('/home/owner/share/tizentube-ca.key')) {
-            return pki.certificateFromPem(readFileSync('/home/owner/share/tizentube-ca.crt', 'utf8'));
+        const nowMs = Date.now();
+        const minValidEpoch = Date.UTC(2024, 0, 1);
+        const maxSafeEpoch = Date.UTC(2037, 11, 31);
+        if (existsSync(caCertPath) && existsSync(caKeyPath)) {
+            const existing = pki.certificateFromPem(readFileSync(caCertPath, 'utf8'));
+            if (
+                existing &&
+                existing.validity &&
+                (nowMs < minValidEpoch || existing.validity.notBefore.getTime() >= minValidEpoch) &&
+                nowMs >= existing.validity.notBefore.getTime() &&
+                nowMs < existing.validity.notAfter.getTime()
+            ) {
+                return existing;
+            }
         }
         const keys = pki.rsa.generateKeyPair(2048);
         const caCert = pki.createCertificate();
 
+        const notBeforeMs = Math.max(0, Math.min(nowMs - 60000, minValidEpoch));
+        const notAfterMs = Math.min(
+            Math.max(nowMs, Date.UTC(2026, 0, 1)) + 10 * 365 * 24 * 60 * 60 * 1000,
+            maxSafeEpoch
+        );
         caCert.publicKey = keys.publicKey;
-        caCert.serialNumber = '01';
-        caCert.validity.notBefore = new Date();
-        caCert.validity.notAfter = new Date();
-        caCert.validity.notAfter.setFullYear(caCert.validity.notBefore.getFullYear() + 10);
+        caCert.serialNumber = Math.max(1, Math.floor(nowMs)).toString(16);
+        caCert.validity.notBefore = new Date(notBeforeMs);
+        caCert.validity.notAfter = new Date(notAfterMs);
 
         const attrs = [
-            { name: 'commonName', value: 'TizenTube Proxy CA' }
+            { name: 'commonName', value: 'TizenTubeX Proxy CA' }
         ];
         caCert.setSubject(attrs);
         caCert.setIssuer(attrs);
@@ -67,8 +85,8 @@ function createX509Certificate() {
         const caPemCert = pki.certificateToPem(caCert);
         const caPemPrivateKey = pki.privateKeyToPem(keys.privateKey);
 
-        writeFileSync('/home/owner/share/tizentube-ca.crt', caPemCert);
-        writeFileSync('/home/owner/share/tizentube-ca.key', caPemPrivateKey);
+        writeFileSync(caCertPath, caPemCert);
+        writeFileSync(caKeyPath, caPemPrivateKey);
         return caCert;
     } catch (err) {
         return false;
@@ -121,7 +139,7 @@ function copyCertToCertFolder(ca, maxSlots = 5) {
                 .update(value)
                 .digest()
                 .readUInt32LE(0)
-                .toString(16)
+                .toString(16);
             return ('00000000' + hex).slice(-8);
         };
 
@@ -138,10 +156,22 @@ function copyCertToCertFolder(ca, maxSlots = 5) {
             for (let i = 0; i < maxSlots; i++) {
                 const file = join(certsDir, `${h}.${i}`);
                 try {
-                    if (readFileSync(file, 'utf8') === pem) {
+                    const existingPem = readFileSync(file, 'utf8');
+                    if (existingPem === pem) {
                         hashInstalled = true;
                         break;
                     }
+                    try {
+                        const existingCert = pki.certificateFromPem(existingPem);
+                        const cnAttr = existingCert && existingCert.subject && existingCert.subject.attributes
+                            ? existingCert.subject.attributes.find(a => a.name === 'commonName')
+                            : null;
+                        if (cnAttr && cnAttr.value === 'TizenTubeX Proxy CA') {
+                            writeFileSync(file, pem);
+                            hashInstalled = true;
+                            break;
+                        }
+                    } catch (_) { }
                 } catch {
                     writeFileSync(file, pem);
                     hashInstalled = true;

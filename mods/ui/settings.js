@@ -231,6 +231,16 @@ export default function modernUI(update, parameters) {
             value: null,
             options: [
                 {
+                    name: t('settings.options.misc.options.blockPremiumUpsells'),
+                    icon: 'DOLLAR_SIGN',
+                    value: 'enableBlockPremiumUpsells'
+                },
+                {
+                    name: t('settings.options.misc.options.screensaverSuppression'),
+                    icon: 'TV',
+                    value: 'enableScreensaverSuppression'
+                },
+                {
                     name: t('settings.options.misc.options.endScreenCards'),
 
                     icon: 'VISIBILITY_OFF',
@@ -245,6 +255,21 @@ export default function modernUI(update, parameters) {
                     name: t('settings.options.misc.options.paidPromoOverlay'),
                     icon: 'MONEY_HAND',
                     value: 'enablePaidPromotionOverlay'
+                },
+                {
+                    name: t('settings.options.misc.options.resumeFix'),
+                    icon: 'TIMER',
+                    value: 'enableResumeFix'
+                },
+                {
+                    name: t('settings.options.misc.options.hideSubscriptionsMostRelevant'),
+                    icon: 'VISIBILITY_OFF',
+                    value: 'hideSubscriptionsMostRelevant'
+                },
+                {
+                    name: t('settings.options.misc.options.hideMembersOnlyVideos'),
+                    icon: 'VISIBILITY_OFF',
+                    value: 'hideMembersOnlyVideos'
                 },
                 {
                     name: t('settings.options.misc.options.whosWatching.title'),
@@ -389,14 +414,28 @@ export default function modernUI(update, parameters) {
                         subtitle: t('settings.options.videoPlayer.options.preferredVideoQuality.subtitle')
                     },
                     options:
-                        ['Auto', '2160p', '1440p', '1080p', '720p', '480p', '360p', '240p', '144p'].map((quality) => {
+                        ['Best', 'Auto', '2160p', '1440p', '1080p', '720p', '480p', '360p', '240p', '144p'].map((quality) => {
                             return {
-                                name: quality === 'Auto' ? t('settings.options.videoPlayer.options.qualityAuto') : quality,
+                                name: quality === 'Best'
+                                    ? t('settings.options.videoPlayer.options.qualityBest')
+                                    : quality === 'Auto'
+                                        ? t('settings.options.videoPlayer.options.qualityAuto')
+                                        : quality,
                                 key: 'preferredVideoQuality',
                                 value: quality.toLowerCase()
                             }
                         })
 
+                },
+                {
+                    name: t('settings.options.videoPlayer.options.playbackInfoHud'),
+                    icon: 'INFO',
+                    value: 'enablePlaybackInfoHud'
+                },
+                {
+                    name: t('settings.options.videoPlayer.options.returnYouTubeDislike'),
+                    icon: 'THUMB_DOWN',
+                    value: 'enableReturnYouTubeDislike'
                 },
                 {
                     name: t('settings.options.videoPlayer.options.speedSettings.title'),
@@ -421,6 +460,55 @@ export default function modernUI(update, parameters) {
                     value: 'hideRelatedVideosPlayer'
                 },
                 {
+                    name: t('settings.options.videoPlayer.options.enableHdr'),
+                    icon: 'VIDEO_QUALITY',
+                    value: 'enableHdr'
+                },
+                {
+                    name: t('settings.options.videoPlayer.options.preferSurroundAudio'),
+                    icon: 'VOLUME_UP',
+                    value: 'preferSurroundAudio'
+                },
+                {
+                    name: t('settings.options.videoPlayer.options.resetSpeedPerVideo'),
+                    icon: 'SLOW_MOTION_VIDEO',
+                    value: 'resetSpeedPerVideo'
+                },
+                {
+                    name: t('settings.options.videoPlayer.options.holdToSpeed.title'),
+                    icon: 'SLOW_MOTION_VIDEO',
+                    value: null,
+                    menuId: 'tt-hold-to-speed',
+                    menuHeader: {
+                        title: t('settings.options.videoPlayer.options.holdToSpeed.title'),
+                        subtitle: t('settings.options.videoPlayer.options.holdToSpeed.subtitle')
+                    },
+                    options: [0, 1.5, 2, 2.5, 3].map((speed) => {
+                        return {
+                            name: speed === 0 ? t('settings.options.videoPlayer.options.holdToSpeed.off') : `${speed}x`,
+                            key: 'holdToSpeed',
+                            value: speed
+                        }
+                    })
+                },
+                {
+                    name: t('settings.options.videoPlayer.options.seekInterval.title'),
+                    icon: 'SKIP_NEXT',
+                    value: null,
+                    menuId: 'tt-seek-interval',
+                    menuHeader: {
+                        title: t('settings.options.videoPlayer.options.seekInterval.title'),
+                        subtitle: t('settings.options.videoPlayer.options.seekInterval.subtitle')
+                    },
+                    options: [5, 10, 15, 20, 30, 60].map((seconds) => {
+                        return {
+                            name: `${seconds}s`,
+                            key: 'seekInterval',
+                            value: seconds
+                        }
+                    })
+                },
+                {
                     name: t('settings.options.videoPlayer.options.preferredVideoCodec.title'),
                     icon: 'VIDEO_QUALITY',
                     value: null,
@@ -436,6 +524,28 @@ export default function modernUI(update, parameters) {
                             value: codec
                         }
                     })
+                },
+                {
+                    name: t('settings.options.videoPlayer.options.videoQualityPriority.title'),
+                    icon: 'VIDEO_QUALITY',
+                    value: null,
+                    menuId: 'tt-quality-priority',
+                    menuHeader: {
+                        title: t('settings.options.videoPlayer.options.videoQualityPriority.title'),
+                        subtitle: t('settings.options.videoPlayer.options.videoQualityPriority.subtitle')
+                    },
+                    options: [
+                        {
+                            name: t('settings.options.videoPlayer.options.videoQualityPriority.resolution'),
+                            key: 'videoQualityPriority',
+                            value: 'resolution'
+                        },
+                        {
+                            name: t('settings.options.videoPlayer.options.videoQualityPriority.codec'),
+                            key: 'videoQualityPriority',
+                            value: 'codec'
+                        }
+                    ]
                 },
                 window.h5vcc && window.h5vcc.tizentube && window.h5vcc.tizentube.SetFrameRate ? {
                     name: t('settings.options.videoPlayer.options.afr'),
@@ -470,6 +580,11 @@ export default function modernUI(update, parameters) {
                 subtitle: t('settings.options.uiSettings.subtitle')
             },
             options: [
+                {
+                    name: t('settings.options.uiSettings.options.monokaiTheme'),
+                    icon: 'STAR',
+                    value: 'enableMonokaiTheme'
+                },
                 {
                     name: t('settings.options.uiSettings.options.hideWatchedVideos.title'),
                     icon: 'VISIBILITY_OFF',
@@ -751,8 +866,18 @@ export default function modernUI(update, parameters) {
                             name: t('settings.options.uiSettings.options.clock.options.clockHideWhenVideoPlaying'),
                             icon: 'EYE_OFF',
                             value: 'clockHideWhenVideoPlaying'
+                        },
+                        {
+                            name: t('settings.options.uiSettings.options.clock.options.showVideoEndTime'),
+                            icon: 'TIMER',
+                            value: 'showVideoEndTime'
                         }
                     ]
+                },
+                {
+                    name: t('settings.options.uiSettings.options.enableSidebarRefreshButton'),
+                    icon: 'REFRESH',
+                    value: 'enableSidebarRefreshButton'
                 },
                 {
                     name: t('settings.options.uiSettings.options.disableEnlargingThumbnails'),
@@ -764,6 +889,33 @@ export default function modernUI(update, parameters) {
                     value: 'enableShrinkingThumbnails',
                     icon: null,
                 }
+            ]
+        },
+        {
+            name: t('settings.options.backup.title'),
+            icon: 'SETTINGS',
+            value: null,
+            menuId: 'tt-backup-settings',
+            menuHeader: {
+                title: t('settings.options.backup.title'),
+                subtitle: t('settings.options.backup.subtitle')
+            },
+            options: [
+                buttonItem(
+                    { title: t('settings.options.backup.save.title'), subtitle: t('settings.options.backup.save.subtitle') },
+                    { icon: 'DOWN_ARROW' },
+                    [{ customAction: { action: 'BACKUP_SETTINGS' } }]
+                ),
+                buttonItem(
+                    { title: t('settings.options.backup.restore.title'), subtitle: t('settings.options.backup.restore.subtitle') },
+                    { icon: 'REFRESH' },
+                    [{ customAction: { action: 'RESTORE_SETTINGS' } }]
+                ),
+                buttonItem(
+                    { title: t('settings.options.backup.reset.title'), subtitle: t('settings.options.backup.reset.subtitle') },
+                    { icon: 'DELETE' },
+                    [{ customAction: { action: 'RESET_SETTINGS' } }]
+                )
             ]
         },
         window.h5vcc && window.h5vcc.tizentube ?
@@ -946,7 +1098,7 @@ export function optionShow(parameters, update) {
                     { title: option.name, subtitle: option.subtitle },
                     {
                         icon: option.icon ? option.icon : 'CHEVRON_DOWN',
-                        secondaryIcon: isRadioChoice ? currentVal === option.value ? 'RADIO_BUTTON_CHECKED' : 'RADIO_BUTTON_UNCHECKED' : option.value === null ? 'CHEVRON_RIGHT' : currentVal ? 'CHECK_BOX' : 'CHECK_BOX_OUTLINE_BLANK'
+                        secondaryIcon: isRadioChoice ? String(currentVal) === String(option.value) ? 'RADIO_BUTTON_CHECKED' : 'RADIO_BUTTON_UNCHECKED' : option.value === null ? 'CHEVRON_RIGHT' : currentVal ? 'CHECK_BOX' : 'CHECK_BOX_OUTLINE_BLANK'
                     },
                     option.value === null ? [
                         {

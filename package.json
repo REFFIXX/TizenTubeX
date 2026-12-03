@@ -1,13 +1,18 @@
 {
-  "name": "@foxreis/tizentube",
-  "appName": "TizenTube",
-  "version": "1.15.2",
-  "description": "TizenTube is an ad-free and sponsor-free solution for your favourite streaming website on your Tizen (Samsung) TVs.",
+  "name": "@reffixx/tizentubex",
+  "appName": "TizenTubeX",
+  "version": "1.0.0",
+  "description": "TizenTubeX is an ad-free, sponsor-free 4K HDR YouTube solution with Monokai Pro Dark UI for Samsung Tizen TVs.",
   "packageType": "mods",
-  "websiteURL": "https://youtube.com/tv?additionalDataUrl=http%3A%2F%2Flocalhost%3A8085%2Fdial%2Fapps%2FYouTube",
+  "websiteURL": "https://youtube.com/tv?additionalDataUrl=http%3A%2F%2Flocalhost%3A8195%2Fdial%2Fapps%2FYouTube",
   "main": "dist/userScript.js",
-  "author": "Reis Can",
+  "author": "REFFIXX (forked from Reis Can / TizenTube)",
   "serviceFile": "dist/service.js",
+  "scripts": {
+    "build:all": "node scripts/build-wgt.js --no-pack",
+    "build:wgt": "node scripts/build-wgt.js",
+    "test": "node --test tests/*.test.mjs tests/*.test.cjs"
+  },
   "keys": [
     "MediaPlayPause",
     "MediaPlay",
@@ -16,10 +21,15 @@
     "MediaFastForward",
     "MediaRewind",
     "MediaTrackNext",
-    "MediaTrackPrevious"
+    "MediaTrackPrevious",
+    "ColorF0Red",
+    "ColorF1Green",
+    "ColorF2Yellow",
+    "ColorF3Blue"
   ],
   "repository": {
-    "url": "https://github.com/reisxd/TizenTube"
+    "type": "git",
+    "url": "https://github.com/REFFIXX/TizenTubeX"
   },
   "license": "GPL-3.0-only"
 }
