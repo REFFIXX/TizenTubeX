@@ -14,6 +14,7 @@ function getOrCreateStyleElement() {
 
 function updateStyle() {
     const monokai = configRead('enableMonokaiTheme');
+    const turbo = configRead('enableTurboScrollMode');
     const barColor = monokai ? '#221F22' : configRead('focusContainerColor');
     const routeBg = monokai ? '#2D2A2E' : configRead('routeColor');
 
@@ -26,6 +27,20 @@ function updateStyle() {
         background-color: ${routeBg} !important;
     }
 `;
+
+    if (turbo) {
+        css += `
+    /* Turbo Scroll Mode: keep TV GPU locked at 60fps when browsing */
+    ytlr-tile-renderer,
+    ytlr-shelf-renderer,
+    ytlr-lockup-view-model,
+    ytlr-tile-renderer *,
+    ytlr-lockup-view-model * {
+        transition: none !important;
+        animation: none !important;
+    }
+`;
+    }
 
     if (monokai) {
         css += `
@@ -78,6 +93,7 @@ function updateStyle() {
 configChangeEmitter.addEventListener('configChange', (e) => {
     if (
         e.detail.key === 'enableMonokaiTheme' ||
+        e.detail.key === 'enableTurboScrollMode' ||
         e.detail.key === 'focusContainerColor' ||
         e.detail.key === 'routeColor'
     ) {

@@ -1,5 +1,3 @@
-/*global navigate*/
-import '../spatial-navigation-polyfill.js';
 import css from './ui.css';
 import { configRead, configWrite } from '../config.js';
 import updateStyle from './theme.js';
@@ -77,9 +75,15 @@ function execute_once_dom_loaded() {
     } catch (e) { }
   }
 
-  // We handle key events ourselves.
-  if (window.__spatialNavigation__) {
-    window.__spatialNavigation__.keyMode = 'NONE';
+  function moveThemePanelFocus(dir) {
+    const focusables = [uiContainer.querySelector('#__barColor'), uiContainer.querySelector('#__routeColor')].filter(Boolean);
+    if (!focusables.length) return;
+    const active = document.activeElement;
+    const idx = focusables.indexOf(active);
+    const nextIdx = (idx === -1)
+      ? 0
+      : (idx + (dir === 'down' || dir === 'right' ? 1 : -1) + focusables.length) % focusables.length;
+    focusables[nextIdx].focus();
   }
 
   var ARROW_KEY_CODE = { 37: 'left', 38: 'up', 39: 'right', 40: 'down' };
@@ -97,7 +101,7 @@ function execute_once_dom_loaded() {
         const focusedType = focusedElement?.type;
 
         if (evt.keyCode in ARROW_KEY_CODE) {
-          navigate(ARROW_KEY_CODE[evt.keyCode]);
+          moveThemePanelFocus(ARROW_KEY_CODE[evt.keyCode]);
         } else if (evt.keyCode === 13 || evt.keyCode === 32) {
           if (focusedElement && focusedType === 'checkbox') {
             focusedElement.checked = !focusedElement.checked;
@@ -143,8 +147,11 @@ function execute_once_dom_loaded() {
     });
   } catch (e) { }
 
+  let lastDimResetAt = 0;
+  let isScreenDimmed = false;
+
   var eventHandler = (evt) => {
-    if (evt.type === 'keydown' && evt.keyCode in keys) {
+    if (evt.keyCode in keys) {
       const activeTag = document.activeElement?.tagName;
       const inSearch = Boolean(document.querySelector('ytlr-search-text-box > .zylon-focus'));
       if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && !inSearch) {
@@ -155,8 +162,6 @@ function execute_once_dom_loaded() {
         }
       }
     }
-
-    const container = document.getElementById('container');
 
     if (window.screenTurnedOffAt && Date.now() - window.screenTurnedOffAt > 1000) {
       const hiddenList = Array.isArray(window.__ttxHiddenByScreenOff) ? window.__ttxHiddenByScreenOff : [];
@@ -172,54 +177,57 @@ function execute_once_dom_loaded() {
       window.screenTurnedOffAt = null;
     }
 
-    if (configRead('enableScreenDimming') && container) {
-      if (keyTimeout) {
-        clearTimeout(keyTimeout);
+    if (configRead('enableScreenDimming')) {
+      const now = Date.now();
+      if (isScreenDimmed || now - lastDimResetAt > 500) {
+        lastDimResetAt = now;
+        const container = document.getElementById('container');
+        if (container) {
+          if (isScreenDimmed) {
+            container.style.setProperty('opacity', '1', 'important');
+            isScreenDimmed = false;
+          }
+          if (keyTimeout) {
+            clearTimeout(keyTimeout);
+          }
+          keyTimeout = setTimeout(() => {
+            const videoPlayer = document.querySelector('.html5-video-player');
+            const playerStateObject = videoPlayer?.getPlayerStateObject?.();
+            if (playerStateObject?.isPlaying) return;
+            container.style.setProperty('opacity', (1 - configRead('dimmingOpacity')).toString(), 'important');
+            isScreenDimmed = true;
+          }, configRead('dimmingTimeout') * 1000);
+        }
       }
-      container.style.setProperty('opacity', '1', 'important');
-      keyTimeout = setTimeout(() => {
-        const videoPlayer = document.querySelector('.html5-video-player');
-        const playerStateObject = videoPlayer?.getPlayerStateObject?.();
-        if (playerStateObject?.isPlaying) return;
-        container.style.setProperty('opacity', (1 - configRead('dimmingOpacity')).toString(), 'important');
-      }, configRead('dimmingTimeout') * 1000);
     }
 
     if (evt.keyCode == 403) {
       evt.preventDefault();
       evt.stopPropagation();
-      if (evt.type === 'keydown') {
-        try {
-          if (uiContainer.style.display === 'none') {
-            uiContainer.style.display = 'block';
-            uiContainer.focus();
-          } else {
-            uiContainer.style.display = 'none';
-            uiContainer.blur();
-          }
-        } catch (e) { }
-      }
+      try {
+        if (uiContainer.style.display === 'none') {
+          uiContainer.style.display = 'block';
+          uiContainer.focus();
+        } else {
+          uiContainer.style.display = 'none';
+          uiContainer.blur();
+        }
+      } catch (e) { }
       return false;
     } else if (evt.keyCode == 404) {
-      if (evt.type === 'keydown') {
-        modernUI();
-      }
+      modernUI();
     } else if (evt.keyCode == 39) {
       // Right key, for PiP
-      if (evt.type === 'keydown') {
-        if (document.querySelector('ytlr-search-text-box > .zylon-focus') && window.isPipPlaying) {
-          const ytlrPlayer = document.querySelector('ytlr-player');
-          if (ytlrPlayer) ytlrPlayer.style.setProperty('background-color', 'rgb(0, 0, 0)');
-          pipToFullscreen();
-        }
+      if (window.isPipPlaying && document.querySelector('ytlr-search-text-box > .zylon-focus')) {
+        const ytlrPlayer = document.querySelector('ytlr-player');
+        if (ytlrPlayer) ytlrPlayer.style.setProperty('background-color', 'rgb(0, 0, 0)');
+        pipToFullscreen();
       }
     }
     return true;
   };
 
   document.addEventListener('keydown', eventHandler, true);
-  document.addEventListener('keypress', eventHandler, true);
-  document.addEventListener('keyup', eventHandler, true);
 
   if (configRead('showWelcomeToast')) {
     setTimeout(() => {

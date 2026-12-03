@@ -687,4 +687,112 @@ test('13. Idempotent settings/popup patching and strict TizenTubeX branding in b
   assert.equal(userScriptCode.includes('Based on TizenTube'), false);
   assert.equal(userScriptCode.includes('Baseret på TizenTube'), false);
   assert.equal(userScriptCode.includes('Links til Sociale Medier'), false);
+  assert.equal(userScriptCode.includes('__spatialNavigation__'), false, 'spatial-navigation-polyfill should be removed');
+});
+
+test('14. Hover auto-play previews disabled by default, Turbo Scroll Mode, and slim queue tiles', () => {
+  // Fresh default config (no override) has enablePreviews === false
+  const { ctx: defaultCtx, win: defaultWin } = createUserScriptSandbox();
+  delete defaultWin.localStorage['ytaf-configuration'];
+
+  const { ctx } = createUserScriptSandbox({ enableLongPress: true, enableTurboScrollMode: false, enablePreviews: false, enableHqThumbnails: true });
+  const tileWithPreview = {
+    tileRenderer: {
+      style: 'TILE_STYLE_YTLR_DEFAULT',
+      contentId: 'prev1',
+      onSelectCommand: { watchEndpoint: { videoId: 'prev1' } },
+      onFocusCommand: { startInlinePlaybackCommand: { videoId: 'prev1' } },
+      header: { tileHeaderRenderer: { thumbnail: { thumbnails: [{ url: 'https://i.ytimg.com/vi/prev1/hqdefault.jpg' }] } } },
+      metadata: { tileMetadataRenderer: { title: { simpleText: 'Preview Test' }, lines: [{ lineRenderer: { items: [{ lineItemRenderer: { text: { simpleText: 'Chan' } } }] } }] } }
+    }
+  };
+  const homePayload = {
+    contents: {
+      tvBrowseRenderer: {
+        content: {
+          tvSurfaceContentRenderer: {
+            content: {
+              sectionListRenderer: {
+                contents: [{ shelfRenderer: { content: { horizontalListRenderer: { items: [tileWithPreview] } } } }]
+              }
+            }
+          }
+        }
+      }
+    }
+  };
+
+  const outHome = ctx.JSON.parse(JSON.stringify(homePayload));
+  const outTile = outHome.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents[0].shelfRenderer.content.horizontalListRenderer.items[0];
+  assert.equal(outTile.tileRenderer.onFocusCommand, undefined, 'Hover auto-play onFocusCommand must be stripped when enablePreviews is false');
+
+  // Verify slim queue tile inside long-press menu does NOT nest onFocusCommand or onLongPressCommand
+  const lpItems = outTile.tileRenderer.onLongPressCommand.showMenuCommand.menu.menuRenderer.items;
+  const queueEntry = lpItems.find(m => m?.menuServiceItemRenderer?.serviceEndpoint?.playlistEditEndpoint?.customAction?.action === 'ADD_TO_QUEUE');
+  assert.ok(queueEntry, 'Add to Queue menu entry must exist');
+  const slimParam = queueEntry.menuServiceItemRenderer.serviceEndpoint.playlistEditEndpoint.customAction.parameters;
+  assert.equal(slimParam.tileRenderer.onLongPressCommand, undefined);
+  assert.equal(slimParam.tileRenderer.onFocusCommand, undefined);
+
+  // Verify Turbo Scroll Mode disables tile enlarging & skips 720p thumbnail upscaling
+  const { ctx: turboCtx } = createUserScriptSandbox({ enableTurboScrollMode: true, enableHqThumbnails: true, enablePreviews: true });
+  const turboPayload = {
+    contents: {
+      tvBrowseRenderer: {
+        content: {
+          tvSurfaceContentRenderer: {
+            content: {
+              sectionListRenderer: {
+                contents: [{ shelfRenderer: { content: { horizontalListRenderer: { items: [makeVideoTile('turbo1')] } } } }]
+              }
+            }
+          }
+        }
+      }
+    }
+  };
+  const outTurbo = turboCtx.JSON.parse(JSON.stringify(turboPayload));
+  const shelf = outTurbo.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents[0].shelfRenderer;
+  assert.equal(shelf.tvhtml5Style.effects.enlarge, false, 'Turbo Scroll Mode must disable tile enlarge');
+  assert.equal(shelf.content.horizontalListRenderer.items[0].tileRenderer.header.tileHeaderRenderer.thumbnail.thumbnails[0].url.includes('hqdefault.jpg'), true, 'Turbo Scroll Mode must keep lightweight thumbnails');
+});
+
+test('15. DeArrow caches negative misses and caps concurrent fetches', async () => {
+  const { ctx, win } = createUserScriptSandbox({ enableDeArrow: true, enableHqThumbnails: false, enableLongPress: false });
+  let inFlight = 0;
+  let maxInFlight = 0;
+  let fetchCount = 0;
+  const resolvers = [];
+  win.fetch = () => {
+    fetchCount++;
+    inFlight++;
+    if (inFlight > maxInFlight) maxInFlight = inFlight;
+    return new Promise((resolve) => {
+      resolvers.push(() => {
+        inFlight--;
+        resolve({ ok: false, json: () => Promise.resolve(null) });
+      });
+    });
+  };
+  ctx.fetch = win.fetch;
+
+  const items = Array.from({ length: 10 }, (_, idx) => makeVideoTile(`da${idx}`));
+  const payload1 = {
+    contents: { sectionListRenderer: { contents: [{ shelfRenderer: { content: { horizontalListRenderer: { items } } } }] } }
+  };
+  ctx.JSON.parse(JSON.stringify(payload1));
+  assert.equal(maxInFlight <= 5, true, `DeArrow concurrent fetches (${maxInFlight}) must not exceed 5`);
+
+  while (resolvers.length > 0) {
+    resolvers.shift()();
+    await new Promise(r => setTimeout(r, 0));
+  }
+  assert.equal(fetchCount, 10);
+
+  // Second pass with same IDs should hit negative-miss cache (0 new fetches)
+  const payload2 = {
+    contents: { sectionListRenderer: { contents: [{ shelfRenderer: { content: { horizontalListRenderer: { items: [makeVideoTile('da0'), makeVideoTile('da1')] } } } }] } }
+  };
+  ctx.JSON.parse(JSON.stringify(payload2));
+  assert.equal(fetchCount, 10, 'Negative DeArrow cache must prevent duplicate 404 fetches');
 });

@@ -52,6 +52,14 @@ const barTypes = {
 };
 
 const sponsorblockAPI = 'https://sponsor.ajay.app/api';
+const UNDO_WINDOW_MS = 4500;
+const UNDO_KEY_CODES = new Set([27, 10009, 8, 461]);
+
+export function shouldAcceptUndoKey(keyCode, undoState, now = Date.now()) {
+  if (!undoState || !undoState.uuid) return false;
+  if (!UNDO_KEY_CODES.has(keyCode)) return false;
+  return now <= undoState.expiresAt;
+}
 
 class SponsorBlockHandler {
   video = null;
@@ -61,16 +69,20 @@ class SponsorBlockHandler {
   nextSkipTimeout = null;
   sliderInterval = null;
   scheduledTargetTime = null;
+  undoTimer = null;
+  lastUndoState = null;
 
   observer = null;
   scheduleSkipHandler = null;
   playPauseHandler = null;
   durationChangeHandler = null;
   resizeHandler = null;
+  undoKeyHandler = null;
   segments = null;
   skippableCategories = [];
   manualSkippableCategories = [];
   skippedCategories = new Map();
+  undoneSegments = new Set();
 
   constructor(videoID) {
     this.videoID = videoID;
@@ -275,9 +287,10 @@ class SponsorBlockHandler {
     }
 
     const currentTime = this.video.currentTime;
-    // Only schedule segments that are both enabled for auto-skip AND not manual-only
+    // Only schedule segments that are both enabled for auto-skip AND not manual-only or undone
     const nextSegments = this.segments.filter(
       (seg) =>
+        !this.undoneSegments.has(seg.UUID) &&
         this.skippableCategories.includes(seg.category) &&
         !this.manualSkippableCategories.includes(seg.category) &&
         seg.segment[1] > currentTime + 0.1
@@ -325,8 +338,10 @@ class SponsorBlockHandler {
       }
 
       if (configRead('enableSponsorBlockToasts')) {
-        showToast('SponsorBlock', t('sponsorblock.toasts.skipping', { segment: skipName }));
+        showToast('SponsorBlock', t('sponsorblock.toasts.skippingWithUndo', { segment: skipName }));
       }
+
+      this.armUndoWindow(segment.UUID, start, skipName);
 
       if (this.video.duration - end < 1) {
         this.video.currentTime = Math.max(0, end - 1);
@@ -337,8 +352,55 @@ class SponsorBlockHandler {
     }, delayMs);
   }
 
+  clearUndoWindow() {
+    if (this.undoTimer) {
+      clearTimeout(this.undoTimer);
+      this.undoTimer = null;
+    }
+    if (this.undoKeyHandler && typeof document !== 'undefined') {
+      document.removeEventListener('keydown', this.undoKeyHandler, true);
+      this.undoKeyHandler = null;
+    }
+    this.lastUndoState = null;
+  }
+
+  armUndoWindow(uuid, returnTime, skipName) {
+    this.clearUndoWindow();
+    const undoState = {
+      uuid,
+      returnTime: Math.max(0, returnTime),
+      skipName,
+      expiresAt: Date.now() + UNDO_WINDOW_MS
+    };
+    this.lastUndoState = undoState;
+
+    if (typeof document === 'undefined') return;
+
+    this.undoKeyHandler = (evt) => {
+      if (!this.active || !shouldAcceptUndoKey(evt.keyCode, this.lastUndoState)) return;
+      evt.preventDefault();
+      evt.stopImmediatePropagation();
+      const target = this.lastUndoState;
+      this.undoneSegments.add(target.uuid);
+      this.clearUndoWindow();
+      if (this.video) {
+        this.video.currentTime = target.returnTime;
+      }
+      if (configRead('enableSponsorBlockToasts')) {
+        showToast('SponsorBlock', t('sponsorblock.toasts.undone', { segment: target.skipName }));
+      }
+      this.scheduleSkip();
+    };
+
+    document.addEventListener('keydown', this.undoKeyHandler, true);
+    this.undoTimer = setTimeout(() => {
+      this.clearUndoWindow();
+    }, UNDO_WINDOW_MS);
+  }
+
   destroy() {
     this.active = false;
+    this.clearUndoWindow();
 
     if (this.nextSkipTimeout) {
       clearTimeout(this.nextSkipTimeout);
@@ -378,6 +440,7 @@ class SponsorBlockHandler {
     }
 
     this.skippedCategories.clear();
+    this.undoneSegments.clear();
   }
 }
 

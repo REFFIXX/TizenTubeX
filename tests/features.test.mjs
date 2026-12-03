@@ -14,6 +14,8 @@ const { createScreensaverController } = await import('../mods/features/screensav
 const { isHdrFormat } = await import('../mods/features/hdr.js');
 const { recordPosition, applyRememberedPosition } = await import('../mods/features/resumePosition.js');
 const { formatVideoEndTime } = await import('../mods/ui/clock.js');
+const { shouldAcceptUndoKey } = await import('../mods/features/sponsorblock.js');
+const { detectHardwareCapabilities, parseEngineVersion, DIAGNOSTICS_APP_VERSION } = await import('../mods/features/diagnostics.js');
 
 test('selectBestQuality ranks resolution -> HDR -> 60fps and falls back cleanly', () => {
   const qualities = [
@@ -151,4 +153,27 @@ test('formatVideoEndTime accounts for playbackRate (#622)', () => {
   // 1800s remaining at 2x speed = 900s = 15 minutes -> 20:15
   assert.equal(formatVideoEndTime(base, 1800, 2, false), '20:15');
   assert.equal(formatVideoEndTime(base, 1800, 2, true), '08:15 PM');
+});
+
+test('shouldAcceptUndoKey validates Back key codes and 4.5s expiry window', () => {
+  const activeState = { uuid: 'seg1', returnTime: 42, expiresAt: 10000 };
+  assert.equal(shouldAcceptUndoKey(10009, activeState, 9000), true);
+  assert.equal(shouldAcceptUndoKey(27, activeState, 10000), true);
+  assert.equal(shouldAcceptUndoKey(13, activeState, 9000), false);
+  assert.equal(shouldAcceptUndoKey(10009, activeState, 10001), false);
+  assert.equal(shouldAcceptUndoKey(10009, null, 9000), false);
+});
+
+test('diagnostics detects hardware codecs and parses Cobalt/WebView versions', () => {
+  assert.equal(DIAGNOSTICS_APP_VERSION, '1.0.3');
+  assert.equal(parseEngineVersion('Mozilla/5.0 Cobalt/24.lts.3'), 'Cobalt 24.lts.3');
+  assert.equal(parseEngineVersion('Mozilla/5.0 Chrome/120.0.0.0'), 'WebView/120.0.0.0');
+
+  const caps = detectHardwareCapabilities({
+    isTypeSupported: (mime) => mime.includes('av01') || mime.includes('ec-3') || mime.includes('opus')
+  });
+  assert.equal(caps.av14kHdr, true);
+  assert.equal(caps.vp9Hdr, false);
+  assert.equal(caps.ec3, true);
+  assert.equal(caps.opus, true);
 });

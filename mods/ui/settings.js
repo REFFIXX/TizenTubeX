@@ -499,6 +499,12 @@ export default function modernUI(update, parameters) {
             },
             options: [
                 {
+                    name: t('settings.options.uiSettings.options.turboScrollMode'),
+                    subtitle: t('settings.options.uiSettings.options.turboScrollModeSub'),
+                    icon: 'FAST_FORWARD',
+                    value: 'enableTurboScrollMode'
+                },
+                {
                     name: t('settings.options.uiSettings.options.monokaiTheme'),
                     icon: 'STAR',
                     value: 'enableMonokaiTheme'
@@ -835,6 +841,17 @@ export default function modernUI(update, parameters) {
                     [{ customAction: { action: 'RESET_SETTINGS' } }]
                 )
             ]
+        },
+        {
+            name: t('settings.options.diagnostics.title'),
+            subtitle: t('settings.options.diagnostics.menuSubtitle'),
+            icon: 'INFO',
+            value: null,
+            action: {
+                customAction: {
+                    action: 'RUN_DIAGNOSTICS'
+                }
+            }
         },
         window.h5vcc && window.h5vcc.tizentube ?
             {

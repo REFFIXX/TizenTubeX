@@ -9,6 +9,7 @@ import { requestNextAndNavigateChannel, getFeedbackPanelTokens, sendFeedbackToke
 import qrcode from 'qrcode-npm';
 import showGuideSettings from './ui/sidebarModification.js';
 import { applyRememberedPosition } from './features/resumePosition.js';
+import { runDiagnosticsAndShowModal } from './features/diagnostics.js';
 
 export default function resolveCommand(cmd, _) {
     // resolveCommand function is pretty OP, it can do from opening modals, changing client settings and way more.
@@ -88,6 +89,9 @@ export function patchResolveCommand() {
                     return true;
                 }
                 if (cmd?.startInlinePlaybackCommand) {
+                    if (!configRead('enablePreviews') || configRead('enableTurboScrollMode')) {
+                        return false;
+                    }
                     const watchDefault = document.querySelector('ytlr-watch-default');
                     const isWatching = location.hash.includes('/watch') ||
                         (watchDefault && watchDefault.getAttribute('hybridnavfocusable') === 'true');
@@ -324,6 +328,9 @@ function customAction(action, parameters) {
             break;
         case 'CHECK_FOR_UPDATES':
             checkForUpdates(true);
+            break;
+        case 'RUN_DIAGNOSTICS':
+            runDiagnosticsAndShowModal();
             break;
         case 'GO_TO_CHANNEL':
             requestNextAndNavigateChannel(parameters);
