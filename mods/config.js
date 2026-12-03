@@ -34,7 +34,7 @@ const defaultConfig = {
   enableMonokaiTheme: false,
   focusContainerColor: '#0f0f0f',
   routeColor: '#0f0f0f',
-  enableFixedUI: (window.h5vcc) ? false : true,
+  enableFixedUI: (typeof window !== 'undefined' && window.h5vcc) ? false : true,
   enableHqThumbnails: true,
   enableChapters: true,
   enableLongPress: true,
@@ -88,13 +88,29 @@ const defaultConfig = {
   enablePlaybackInfoHud: true,
   enableReturnYouTubeDislike: true,
   enableScreensaverSuppression: true,
-  enableDebugLogs: false
+  enableDebugLogs: false,
+  // v2 Roadmap: Xtreme Playback Engine, Performance HUD, Ultimate Feed Control, UI Theme Studio
+  enableXtremePlayback: true,
+  xtremeAdaptiveDowngrade: true,
+  xtremeAvoidDroppingCodecs: true,
+  performanceHudMode: 'toast',
+  subscriptionsFirst: false,
+  hideShoppingAndPromos: true,
+  hideAiRecommendations: false,
+  blockedChannels: [],
+  subscriptionsSortOrder: 'default',
+  customContentFilters: [],
+  themePreset: 'youtube',
+  themeAccentColor: 'default',
+  layoutDensity: 'default',
+  enableReducedMotion: false
 };
 
 let localConfig;
 
 try {
-  localConfig = JSON.parse(window.localStorage[CONFIG_KEY]);
+  const raw = typeof window !== 'undefined' && window.localStorage ? window.localStorage[CONFIG_KEY] : null;
+  localConfig = raw ? JSON.parse(raw) : Object.assign({}, defaultConfig);
   if (!localConfig || typeof localConfig !== 'object') {
     localConfig = Object.assign({}, defaultConfig);
   }
@@ -106,6 +122,12 @@ try {
 // Migrate legacy videoPreferredCodec -> preferredVideoCodec
 if (localConfig.preferredVideoCodec === undefined && localConfig.videoPreferredCodec !== undefined) {
   localConfig.preferredVideoCodec = localConfig.videoPreferredCodec;
+}
+if (localConfig.themePreset === undefined && localConfig.enableMonokaiTheme === true) {
+  localConfig.themePreset = 'monokai';
+}
+if (localConfig.subscriptionsSortOrder === undefined && localConfig.sortSubscriptionsByAlphabet === true) {
+  localConfig.subscriptionsSortOrder = 'alphabetical';
 }
 
 export function configRead(key) {
@@ -123,6 +145,14 @@ export function configWrite(key, value) {
   localConfig[key] = value;
   if (key === 'preferredVideoCodec') {
     localConfig.videoPreferredCodec = value;
+  } else if (key === 'themePreset') {
+    localConfig.enableMonokaiTheme = value === 'monokai';
+  } else if (key === 'enableMonokaiTheme') {
+    localConfig.themePreset = value ? 'monokai' : (localConfig.themePreset === 'monokai' ? 'youtube' : localConfig.themePreset || 'youtube');
+  } else if (key === 'subscriptionsSortOrder') {
+    localConfig.sortSubscriptionsByAlphabet = value === 'alphabetical';
+  } else if (key === 'sortSubscriptionsByAlphabet') {
+    localConfig.subscriptionsSortOrder = value ? 'alphabetical' : (localConfig.subscriptionsSortOrder === 'alphabetical' ? 'default' : localConfig.subscriptionsSortOrder || 'default');
   }
   window.localStorage[CONFIG_KEY] = JSON.stringify(localConfig);
   configChangeEmitter.dispatchEvent(new CustomEvent('configChange', { detail: { key, value } }));

@@ -9,6 +9,10 @@ import { requestNextAndNavigateChannel, getFeedbackPanelTokens, sendFeedbackToke
 import qrcode from 'qrcode-npm';
 import showGuideSettings from './ui/sidebarModification.js';
 import { applyRememberedPosition } from './features/resumePosition.js';
+import { resetDecoderHealth } from './features/xtremePlayback.js';
+import { togglePerformanceHudOverlay } from './features/performanceHud.js';
+import { blockChannelEntry, unblockChannelEntry } from './features/feedControl.js';
+import updateStyle, { exportThemeConfig } from './ui/theme.js';
 
 export default function resolveCommand(cmd, _) {
     // resolveCommand function is pretty OP, it can do from opening modals, changing client settings and way more.
@@ -147,6 +151,23 @@ export function patchResolveCommand() {
                             {
                                 customAction: {
                                     action: 'ENTER_MP'
+                                }
+                            }
+                        ])
+                    );
+
+                    cmd.openPopupAction.popup.overlaySectionRenderer.overlay.overlayTwoPanelRenderer.actionPanel.overlayPanelRenderer.content.overlayPanelItemListRenderer.items.splice(3, 0,
+                        buttonItem(
+                            { title: t('settings.options.xtremePlayback.perfHudMode.title') },
+                            { icon: 'INFO' }, [
+                            {
+                                customAction: {
+                                    action: 'TOGGLE_PERFORMANCE_HUD'
+                                }
+                            },
+                            {
+                                signalAction: {
+                                    signal: 'POPUP_BACK'
                                 }
                             }
                         ])
@@ -409,7 +430,181 @@ function customAction(action, parameters) {
             showToast('TizenTubeX', t('toasts.settingsReset'));
             setTimeout(() => location.reload(), 1200);
             break;
+        case 'TOGGLE_PERFORMANCE_HUD':
+            togglePerformanceHudOverlay();
+            break;
+        case 'RESET_DECODER_HEALTH':
+            resetDecoderHealth();
+            showToast('TizenTubeX', t('toasts.decoderHealthReset'));
+            break;
+        case 'BLOCK_CHANNEL':
+            if (blockChannelEntry(parameters)) {
+                showToast('TizenTubeX', t('toasts.channelBlocked', { channel: parameters?.name || parameters?.browseId || '' }));
+            }
+            break;
+        case 'UNBLOCK_CHANNEL':
+            unblockChannelEntry(parameters?.identifier);
+            showToast('TizenTubeX', t('toasts.channelUnblocked', { channel: parameters?.name || parameters?.identifier || '' }));
+            customAction('MANAGE_BLOCKED_CHANNELS', { update: true });
+            break;
+        case 'MANAGE_BLOCKED_CHANNELS': {
+            const blocked = configRead('blockedChannels') || [];
+            const items = blocked.length === 0
+                ? [overlayMessageRenderer(t('settings.options.feedControl.noBlocked'))]
+                : blocked.map(entry => {
+                    const name = typeof entry === 'object' ? (entry.name || entry.browseId) : String(entry);
+                    const id = typeof entry === 'object' ? (entry.browseId || entry.name) : String(entry);
+                    return buttonItem({ title: name, subtitle: t('videoMenu.blockChannel') }, { icon: 'REMOVE' }, [{
+                        customAction: { action: 'UNBLOCK_CHANNEL', parameters: { identifier: id, name } }
+                    }]);
+                });
+            showModal({ title: t('settings.options.feedControl.blockedChannels') }, overlayPanelItemListRenderer(items), 'tt-blocked-channels', Boolean(parameters?.update));
+            break;
+        }
+        case 'ADD_CONTENT_FILTER':
+            openTvTextPrompt(
+                t('settings.options.feedControl.customFilters'),
+                '',
+                (kw) => {
+                    const clean = String(kw || '').trim();
+                    if (!clean) return;
+                    const list = (configRead('customContentFilters') || []).slice();
+                    if (!list.some(k => k.toLowerCase() === clean.toLowerCase())) {
+                        list.push(clean);
+                        configWrite('customContentFilters', list);
+                    }
+                    showToast('TizenTubeX', t('toasts.filterAdded', { keyword: clean }));
+                }
+            );
+            break;
+        case 'REMOVE_CONTENT_FILTER': {
+            const target = String(parameters?.keyword || '').toLowerCase();
+            const filtered = (configRead('customContentFilters') || []).filter(k => String(k).toLowerCase() !== target);
+            configWrite('customContentFilters', filtered);
+            showToast('TizenTubeX', t('toasts.filterRemoved', { keyword: parameters?.keyword || '' }));
+            customAction('MANAGE_CONTENT_FILTERS', { update: true });
+            break;
+        }
+        case 'MANAGE_CONTENT_FILTERS': {
+            const filters = configRead('customContentFilters') || [];
+            const items = [
+                buttonItem({ title: t('settings.options.feedControl.addFilter') }, { icon: 'ADD' }, [{
+                    customAction: { action: 'ADD_CONTENT_FILTER' }
+                }])
+            ];
+            if (filters.length === 0) {
+                items.push(overlayMessageRenderer(t('settings.options.feedControl.noFilters')));
+            } else {
+                for (const kw of filters) {
+                    items.push(buttonItem({ title: kw }, { icon: 'REMOVE' }, [{
+                        customAction: { action: 'REMOVE_CONTENT_FILTER', parameters: { keyword: kw } }
+                    }]));
+                }
+            }
+            showModal({ title: t('settings.options.feedControl.customFilters') }, overlayPanelItemListRenderer(items), 'tt-content-filters', Boolean(parameters?.update));
+            break;
+        }
+        case 'SEARCH_SUBSCRIPTIONS':
+            openTvTextPrompt(
+                t('settings.options.feedControl.searchSubs'),
+                window.__ttxSubscriptionSearchQuery || '',
+                (q) => {
+                    window.__ttxSubscriptionSearchQuery = String(q || '').trim();
+                    resolveCommand({ browseEndpoint: { browseId: 'FEsubscriptions' } });
+                    setTimeout(() => resolveCommand({ signalAction: { signal: 'SOFT_RELOAD_PAGE' } }), 350);
+                }
+            );
+            break;
+        case 'CLEAR_SUBSCRIPTIONS_SEARCH':
+            window.__ttxSubscriptionSearchQuery = '';
+            resolveCommand({ browseEndpoint: { browseId: 'FEsubscriptions' } });
+            setTimeout(() => resolveCommand({ signalAction: { signal: 'SOFT_RELOAD_PAGE' } }), 350);
+            break;
+        case 'SAVE_CUSTOM_THEME':
+            fetch('/__tizentubex__/themes', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(exportThemeConfig())
+            })
+                .then(res => {
+                    if (!res.ok) throw new Error('Save failed');
+                    showToast('TizenTubeX', t('toasts.themeSaved'));
+                })
+                .catch(() => showToast('TizenTubeX', t('toasts.backupFailed')));
+            break;
+        case 'LOAD_CUSTOM_THEME':
+            fetch('/__tizentubex__/themes')
+                .then(res => {
+                    if (!res.ok) throw new Error('Not found');
+                    return res.json();
+                })
+                .then(themeData => {
+                    if (!themeData || typeof themeData !== 'object') throw new Error('Invalid');
+                    if (themeData.themePreset) configWrite('themePreset', themeData.themePreset);
+                    if (themeData.themeAccentColor) configWrite('themeAccentColor', themeData.themeAccentColor);
+                    if (themeData.layoutDensity) configWrite('layoutDensity', themeData.layoutDensity);
+                    if (themeData.enableReducedMotion !== undefined) configWrite('enableReducedMotion', Boolean(themeData.enableReducedMotion));
+                    if (themeData.focusContainerColor) configWrite('focusContainerColor', themeData.focusContainerColor);
+                    if (themeData.routeColor) configWrite('routeColor', themeData.routeColor);
+                    updateStyle();
+                    showToast('TizenTubeX', t('toasts.themeLoaded'));
+                })
+                .catch(() => showToast('TizenTubeX', t('toasts.themeLoadFailed')));
+            break;
+        case 'EXPORT_THEME_JSON': {
+            const payload = JSON.stringify(exportThemeConfig());
+            const qr = qrcode.qrcode(8, 'L');
+            qr.addData(payload);
+            qr.make();
+            const qrUrl = qr.createImgTag(6, 6).match(/src="([^"]+)"/)[1];
+            showModal(
+                { title: t('settings.options.themeStudio.exportProfile'), subtitle: payload },
+                overlayPanelItemListRenderer([QrCodeRenderer(qrUrl), overlayMessageRenderer(payload)]),
+                'tt-theme-export'
+            );
+            break;
+        }
     }
+}
+
+function openTvTextPrompt(title, initialValue, onSubmit) {
+    if (typeof document === 'undefined' || !document.body) return;
+    document.getElementById('ttx-text-input-modal')?.remove();
+
+    const overlay = document.createElement('div');
+    overlay.id = 'ttx-text-input-modal';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:rgba(15,14,16,0.85);display:flex;align-items:center;justify-content:center;';
+    overlay.innerHTML = `
+        <div style="background:#221F22;border:2px solid #78DCE8;border-radius:14px;padding:28px 34px;min-width:540px;color:#FCFCFA;font-family:Roboto,Arial,sans-serif;">
+            <div style="font-size:28px;font-weight:700;margin-bottom:14px;color:#FFD866;">${title}</div>
+            <input id="ttx-prompt-input" type="text" style="width:100%;box-sizing:border-box;padding:14px 16px;font-size:24px;background:#2D2A2E;color:#FCFCFA;border:2px solid #403E41;border-radius:8px;outline:none;" />
+            <div style="margin-top:16px;display:flex;gap:12px;justify-content:flex-end;">
+                <button id="ttx-prompt-cancel" style="padding:10px 22px;font-size:20px;border-radius:8px;border:1px solid #403E41;background:#2D2A2E;color:#FCFCFA;">Cancel</button>
+                <button id="ttx-prompt-ok" style="padding:10px 24px;font-size:20px;border-radius:8px;border:none;background:#78DCE8;color:#221F22;font-weight:700;">OK</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const input = document.getElementById('ttx-prompt-input');
+    const okBtn = document.getElementById('ttx-prompt-ok');
+    const cancelBtn = document.getElementById('ttx-prompt-cancel');
+    input.value = initialValue || '';
+    input.focus();
+
+    const close = () => overlay.remove();
+    const submit = () => {
+        const val = input.value;
+        close();
+        onSubmit(val);
+    };
+    okBtn.addEventListener('click', submit);
+    cancelBtn.addEventListener('click', close);
+    overlay.addEventListener('keydown', (e) => {
+        e.stopPropagation();
+        if (e.keyCode === 13 && document.activeElement !== cancelBtn) submit();
+        else if (e.keyCode === 10009 || e.keyCode === 27) close();
+    }, true);
 }
 
 // YouTube moved the "Not interested" / "Don't recommend channel" feedback tokens

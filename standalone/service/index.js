@@ -15,6 +15,7 @@ const injector = require('./utils/injector.js');
 
 const USERSCRIPT_ROUTE = '/tizentubex/userScript.js';
 const BACKUP_FILE_PATH = '/home/owner/share/tizentubex-settings-backup.json';
+const THEMES_FILE_PATH = '/home/owner/share/tizentubex-custom-themes.json';
 
 const ALLOWED_CORS_ORIGINS = [
     'https://www.youtube.com',
@@ -102,38 +103,43 @@ app.get(USERSCRIPT_ROUTE, (req, res) => {
     res.send(localUserScript);
 });
 
-app.get('/__tizentubex__/backup', (req, res) => {
-    try {
-        if (!fs.existsSync(BACKUP_FILE_PATH)) {
-            return res.status(404).json({ error: 'not_found' });
-        }
-        res.setHeader('Content-Type', 'application/json; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-store');
-        res.send(fs.readFileSync(BACKUP_FILE_PATH, 'utf8'));
-    } catch (_) {
-        res.status(500).json({ error: 'read_failed' });
-    }
-});
-
-app.post('/__tizentubex__/backup', (req, res) => {
-    const chunks = [];
-    let size = 0;
-    req.on('data', chunk => {
-        size += chunk.length;
-        if (size <= 262144) chunks.push(chunk);
-    });
-    req.on('end', () => {
-        if (size > 262144) return res.status(413).json({ error: 'too_large' });
+function mountJsonStoreRoute(expressApp, routePath, targetFilePath) {
+    expressApp.get(routePath, (req, res) => {
         try {
-            const raw = Buffer.concat(chunks).toString('utf8');
-            JSON.parse(raw);
-            fs.writeFileSync(BACKUP_FILE_PATH, raw, 'utf8');
-            res.json({ ok: true });
+            if (!fs.existsSync(targetFilePath)) {
+                return res.status(404).json({ error: 'not_found' });
+            }
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-store');
+            res.send(fs.readFileSync(targetFilePath, 'utf8'));
         } catch (_) {
-            res.status(400).json({ error: 'invalid_json' });
+            res.status(500).json({ error: 'read_failed' });
         }
     });
-});
+
+    expressApp.post(routePath, (req, res) => {
+        const chunks = [];
+        let size = 0;
+        req.on('data', chunk => {
+            size += chunk.length;
+            if (size <= 262144) chunks.push(chunk);
+        });
+        req.on('end', () => {
+            if (size > 262144) return res.status(413).json({ error: 'too_large' });
+            try {
+                const raw = Buffer.concat(chunks).toString('utf8');
+                JSON.parse(raw);
+                fs.writeFileSync(targetFilePath, raw, 'utf8');
+                res.json({ ok: true });
+            } catch (_) {
+                res.status(400).json({ error: 'invalid_json' });
+            }
+        });
+    });
+}
+
+mountJsonStoreRoute(app, '/__tizentubex__/backup', BACKUP_FILE_PATH);
+mountJsonStoreRoute(app, '/__tizentubex__/themes', THEMES_FILE_PATH);
 
 app.get('/__tizentubex__/health', (req, res) => {
     res.setHeader('Access-Control-Allow-Origin', '*');

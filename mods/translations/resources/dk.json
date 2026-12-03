@@ -193,6 +193,98 @@
                     }
                 }
             },
+            "backup": {
+                "title": "Backup og nulstilling",
+                "subtitle": "Gem eller gendan TizenTubeX-indstillinger på TV-lager",
+                "save": {
+                    "title": "Gem indstillingsbackup",
+                    "subtitle": "Gem nuværende TizenTubeX-indstillinger til /home/owner/share"
+                },
+                "restore": {
+                    "title": "Gendan indstillingsbackup",
+                    "subtitle": "Indlæs gemte indstillinger og genindlæs"
+                },
+                "reset": {
+                    "title": "Nulstil alle indstillinger",
+                    "subtitle": "Gendan standardindstillinger og genindlæs"
+                }
+            },
+            "xtremePlayback": {
+                "title": "Xtreme Playback Engine",
+                "subtitle": "Smart 2160p60 codec-scoring, dekoder-sundhed og live Performance HUD",
+                "enable": "Aktivér Xtreme Playback Engine",
+                "enableSub": "Foretræk 2160p60 HDR, verificér MediaSource-dekodning og husk sunde codecs",
+                "avoidDropping": "Undgå codecs der taber frames",
+                "adaptiveDowngrade": "Smart nedskalering ved buffering",
+                "resetHealth": "Nulstil husket codec-sundhed",
+                "resetHealthSub": "Ryd registrerede frame-drop straffe og format-hukommelse",
+                "perfHudMode": {
+                    "title": "TizenTubeX Performance HUD",
+                    "subtitle": "Realtids codec, opløsning, FPS, frame-drops, bitrate, buffer og proxy-overlay (Gul tast)",
+                    "off": "Fra",
+                    "toast": "Kun start-toast",
+                    "overlay": "Fuld NVIDIA-stil live-overlay"
+                }
+            },
+            "feedControl": {
+                "title": "Ultimate Feed Control",
+                "subtitle": "Styr startfeed, abonnementer, shopping/AI-rod, blokerede kanaler og filtre",
+                "subscriptionsFirst": "Abonnementer først ved opstart",
+                "subscriptionsFirstSub": "Åbn direkte på Abonnementer når TizenTubeX starter",
+                "hideShopping": "Skjul shopping- og promoveret indhold",
+                "hideAi": "Skjul AI-genererede anbefalinger",
+                "sortOrder": {
+                    "title": "Sortering af abonnementer",
+                    "subtitle": "Vælg rækkefølge for kanaler i sidebaren",
+                    "default": "YouTube standard",
+                    "latest": "Seneste aktivitet først",
+                    "alphabetical": "Alfabetisk (A-Å)"
+                },
+                "searchSubs": "Søg i abonnementer...",
+                "searchSubsSub": "Filtrér abonnementsfeedet efter kanal eller søgeord",
+                "clearSearchSubs": "Ryd abonnementssøgning",
+                "blockedChannels": "Administrér blokerede kanaler",
+                "blockedChannelsSub": "Skjul videoer fra valgte kanaler i alle feeds",
+                "customFilters": "Brugerdefinerede indholdsfiltre",
+                "customFiltersSub": "Skjul videoer der matcher valgte søgeord",
+                "addFilter": "+ Tilføj søgeordsfilter...",
+                "noBlocked": "Ingen blokerede kanaler endnu. Hold OK på en video -> Blokér kanal.",
+                "noFilters": "Ingen søgeordsfiltre endnu."
+            },
+            "themeStudio": {
+                "title": "UI Theme Studio",
+                "subtitle": "Temaprofiler, accentfarver, tæthed, reduceret bevægelse og TV-lagring",
+                "preset": {
+                    "title": "Temaprofil",
+                    "subtitle": "Vælg visuelt grundtema",
+                    "youtube": "Autentisk YouTube TV",
+                    "amoled": "Ægte sort AMOLED",
+                    "monokai": "Monokai Pro Dark",
+                    "minimalist": "Minimalistisk mat"
+                },
+                "accent": {
+                    "title": "Accentfarve",
+                    "subtitle": "Fremhævningsfarve til fokusrammer, tidslinje og HUD",
+                    "default": "Tema-standard",
+                    "pink": "Monokai Pink (#FF6188)",
+                    "cyan": "Monokai Cyan (#78DCE8)",
+                    "yellow": "Monokai Yellow (#FFD866)",
+                    "green": "Monokai Green (#A9DC76)",
+                    "purple": "Monokai Purple (#AB9DF2)",
+                    "orange": "Monokai Orange (#FC9867)"
+                },
+                "density": {
+                    "title": "Layouttæthed",
+                    "subtitle": "Justér kortafstand og skalering til din siddeafstand",
+                    "default": "Standard (YouTube)",
+                    "compact": "Kompakt (Flere rækker synlige)",
+                    "spacious": "Rummelig (Mere luft)"
+                },
+                "reducedMotion": "Reduceret bevægelse (Deaktivér tunge animationer)",
+                "saveProfile": "Gem temaprofil på TV-lager",
+                "loadProfile": "Indlæs gemt temaprofil",
+                "exportProfile": "Vis tema-JSON og QR-backup"
+            },
             "updater": {
                 "title": "TizenTubeX Updater",
                 "menuSubtitle": "Administrér TizenTubeX-opdateringer",
@@ -313,7 +405,21 @@
             "title": "Sidebar Contents Updated",
             "subtitle": "The sidebar contents have been updated."
         },
-        "feedbackSent": "Feedback sent."
+        "feedbackSent": "Feedback sent.",
+        "backupSaved": "Indstillingsbackup gemt.",
+        "backupFailed": "Kunne ikke gemme backup.",
+        "backupRestored": "Indstillinger gendannet. Genindlæser...",
+        "backupNotFound": "Ingen gemt backup fundet.",
+        "settingsReset": "Indstillinger nulstillet. Genindlæser...",
+        "decoderHealthReset": "Xtreme dekoder-historik nulstillet.",
+        "channelBlocked": "Kanal blokeret: {{channel}}",
+        "channelUnblocked": "Kanal afblokeret: {{channel}}",
+        "filterAdded": "Indholdsfilter tilføjet: {{keyword}}",
+        "filterRemoved": "Indholdsfilter fjernet: {{keyword}}",
+        "themeSaved": "Temaprofil gemt på TV-lager.",
+        "themeLoaded": "Temaprofil indlæst.",
+        "themeLoadFailed": "Ingen gemt temaprofil fundet.",
+        "perfHudMode": "Performance HUD: {{mode}}"
     },
     "videoMenu": {
         "notInterested": "Not interested",
@@ -324,6 +430,7 @@
         "saveToPlaylist": "Save to Playlist",
         "addToQueue": "Add to Queue",
         "goToChannel": "Go To Channel",
+        "blockChannel": "Blokér kanal",
         "videoOptions": "Video options"
     },
     "common": {

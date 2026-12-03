@@ -247,6 +247,82 @@
                     "subtitle": "Restore default TizenTubeX settings and reload"
                 }
             },
+            "xtremePlayback": {
+                "title": "Xtreme Playback Engine",
+                "subtitle": "Smart 2160p60 codec scoring, decoder health, and live Performance HUD",
+                "enable": "Enable Xtreme Playback Engine",
+                "enableSub": "Prefer 2160p60 HDR, verify MediaSource decode support, and remember healthy codecs",
+                "avoidDropping": "Avoid Codecs That Drop Frames",
+                "adaptiveDowngrade": "Smart Buffer Downgrade on Stalls",
+                "resetHealth": "Reset Remembered Codec Health",
+                "resetHealthSub": "Clear recorded frame-drop penalties and format memory",
+                "perfHudMode": {
+                    "title": "TizenTubeX Performance HUD",
+                    "subtitle": "Real-time codec, resolution, FPS, drops, bitrate, buffer, and proxy overlay (Yellow key)",
+                    "off": "Off",
+                    "toast": "Start Toast Only",
+                    "overlay": "Full NVIDIA-Style Live Overlay"
+                }
+            },
+            "feedControl": {
+                "title": "Ultimate Feed Control",
+                "subtitle": "Control home feeds, subscriptions, AI/shopping clutter, blocked channels, and filters",
+                "subscriptionsFirst": "Subscriptions First on Startup",
+                "subscriptionsFirstSub": "Open directly to your Subscriptions feed when launching TizenTubeX",
+                "hideShopping": "Hide Shopping & Promoted Content",
+                "hideAi": "Hide AI-Generated Recommendation Shelves",
+                "sortOrder": {
+                    "title": "Subscriptions Sort Order",
+                    "subtitle": "Choose how channels are ordered in the Subscriptions sidebar",
+                    "default": "YouTube Default",
+                    "latest": "Latest Activity First",
+                    "alphabetical": "Alphabetical (A-Z)"
+                },
+                "searchSubs": "Search Subscriptions...",
+                "searchSubsSub": "Filter the Subscriptions feed by channel or keyword",
+                "clearSearchSubs": "Clear Subscriptions Search Filter",
+                "blockedChannels": "Manage Blocked Channels",
+                "blockedChannelsSub": "Hide videos from selected channels across all feeds",
+                "customFilters": "Custom Content Filters",
+                "customFiltersSub": "Hide videos matching custom title/channel keywords",
+                "addFilter": "+ Add Keyword Filter...",
+                "noBlocked": "No blocked channels yet. Long-press any video -> Block Channel.",
+                "noFilters": "No custom keyword filters yet."
+            },
+            "themeStudio": {
+                "title": "UI Theme Studio",
+                "subtitle": "Presets, custom accent colors, layout density, reduced motion, and TV persistence",
+                "preset": {
+                    "title": "Theme Preset",
+                    "subtitle": "Choose a visual base theme",
+                    "youtube": "Authentic YouTube TV",
+                    "amoled": "True Black AMOLED",
+                    "monokai": "Monokai Pro Dark",
+                    "minimalist": "Minimalist Matte"
+                },
+                "accent": {
+                    "title": "Accent Color",
+                    "subtitle": "Highlight color for focus rings, progress bars, and HUD",
+                    "default": "Theme Default",
+                    "pink": "Monokai Pink (#FF6188)",
+                    "cyan": "Monokai Cyan (#78DCE8)",
+                    "yellow": "Monokai Yellow (#FFD866)",
+                    "green": "Monokai Green (#A9DC76)",
+                    "purple": "Monokai Purple (#AB9DF2)",
+                    "orange": "Monokai Orange (#FC9867)"
+                },
+                "density": {
+                    "title": "Layout Density",
+                    "subtitle": "Adjust UI card spacing and font scale for your viewing distance",
+                    "default": "Standard (YouTube Default)",
+                    "compact": "Compact (More Rows Visible)",
+                    "spacious": "Spacious (Relaxed Spacing)"
+                },
+                "reducedMotion": "Reduced Motion Mode (Disable Heavy Animations)",
+                "saveProfile": "Save Theme Profile to TV Storage",
+                "loadProfile": "Load Saved Theme Profile",
+                "exportProfile": "Show Theme JSON & QR Backup"
+            },
             "updater": {
                 "title": "TizenTubeX Updater",
                 "menuSubtitle": "Manage TizenTubeX updates",
@@ -363,6 +439,7 @@
         "saveToPlaylist": "Save to Playlist",
         "addToQueue": "Add to Queue",
         "goToChannel": "Go To Channel",
+        "blockChannel": "Block Channel",
         "videoOptions": "Video options"
     },
     "toasts": {
@@ -374,6 +451,15 @@
         "backupRestored": "Settings restored. Reloading...",
         "backupNotFound": "No saved settings backup found.",
         "settingsReset": "Settings reset to defaults. Reloading...",
+        "decoderHealthReset": "Xtreme decoder health history cleared.",
+        "channelBlocked": "Blocked channel: {{channel}}",
+        "channelUnblocked": "Unblocked channel: {{channel}}",
+        "filterAdded": "Added content filter: {{keyword}}",
+        "filterRemoved": "Removed content filter: {{keyword}}",
+        "themeSaved": "Theme Studio profile saved to TV storage.",
+        "themeLoaded": "Theme Studio profile loaded.",
+        "themeLoadFailed": "No saved Theme Studio profile found.",
+        "perfHudMode": "Performance HUD: {{mode}}",
         "sidebarContentsUpdated": {
             "title": "Sidebar Contents Updated",
             "subtitle": "The sidebar contents have been updated."

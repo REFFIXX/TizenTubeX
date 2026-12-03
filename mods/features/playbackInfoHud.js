@@ -63,7 +63,7 @@ class PlaybackInfoHud {
     }
 
     #handleStateChange = () => {
-        if (!configRead('enablePlaybackInfoHud')) return;
+        if (!configRead('enablePlaybackInfoHud') || configRead('performanceHudMode') !== 'toast') return;
         const state = this.#player?.getPlayerStateObject?.();
         const videoData = this.#player?.getVideoData?.();
         const videoId = videoData?.video_id;
@@ -75,7 +75,7 @@ class PlaybackInfoHud {
 
         clearTimeout(this.#hudTimeout);
         this.#hudTimeout = setTimeout(() => {
-            if (!configRead('enablePlaybackInfoHud')) return;
+            if (!configRead('enablePlaybackInfoHud') || configRead('performanceHudMode') !== 'toast') return;
             const currentId = this.#player?.getVideoData?.()?.video_id;
             if (!currentId || currentId === this.#lastShownVideoId) return;
 

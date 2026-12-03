@@ -4,6 +4,16 @@ import { timelyAction, longPressData, MenuServiceItemRenderer, ShelfRenderer, Ti
 import { findFeedbackToken } from '../utils/innerTubeCalls.js';
 import { PatchSettings } from '../ui/customYTSettings.js';
 import { isHdrFormat } from './hdr.js';
+import { selectXtremeAdaptiveFormats } from './xtremePlayback.js';
+import {
+  isShoppingOrPromoItem,
+  isAiRecommendationShelf,
+  isBlockedChannel,
+  matchesCustomFilter,
+  extractChannelInfo,
+  sortSubscriptionTabs,
+  filterSubscriptionsQuery
+} from './feedControl.js';
 import { t } from 'i18next';
 
 const origParse = JSON.parse;
@@ -205,6 +215,13 @@ function stripPlayerAds(target, adBlockEnabled, blockUpsells, preferredCodec) {
       }
     }
 
+    if (configRead('enableXtremePlayback')) {
+      videoFormats = selectXtremeAdaptiveFormats(videoFormats, {
+        allowHdr: configRead('enableHdr') !== false,
+        avoidDroppingCodecs: configRead('xtremeAvoidDroppingCodecs') !== false
+      });
+    }
+
     target.streamingData.adaptiveFormats = videoFormats.concat(audioFormats);
   }
 }
@@ -249,9 +266,15 @@ function getShelfTitle(shelfRenderer) {
 function filterItemsArray(items, adBlockEnabled, blockUpsells, signinReminderEnabled) {
   if (!Array.isArray(items)) return items;
   const hideMembersOnly = configRead('hideMembersOnlyVideos');
+  const hideShopping = configRead('hideShoppingAndPromos');
+  const blockedChannels = configRead('blockedChannels');
+  const customFilters = configRead('customContentFilters');
   return items.filter(item => {
     if (isAdOrPromoItem(item, adBlockEnabled, blockUpsells, signinReminderEnabled)) return false;
+    if (hideShopping && isShoppingOrPromoItem(item)) return false;
     if (hideMembersOnly && isMembersOnlyItem(item)) return false;
+    if (isBlockedChannel(item, blockedChannels)) return false;
+    if (matchesCustomFilter(item, customFilters)) return false;
     return true;
   });
 }
@@ -391,17 +414,13 @@ export function transformYouTubeJson(r) {
     }
 
     if (r?.contents?.tvBrowseRenderer?.content?.tvSecondaryNavRenderer?.sections) {
+      const sortMode = configRead('subscriptionsSortOrder') || (configRead('sortSubscriptionsByAlphabet') ? 'alphabetical' : 'default');
+      const subSearchQuery = typeof window !== 'undefined' ? window.__ttxSubscriptionSearchQuery : '';
       for (let i = 0; i < r.contents.tvBrowseRenderer.content.tvSecondaryNavRenderer.sections.length; i++) {
         const section = r.contents.tvBrowseRenderer.content.tvSecondaryNavRenderer.sections[i].tvSecondaryNavSectionRenderer;
         if (!section || !section.tabs) continue;
 
-        if (configRead('sortSubscriptionsByAlphabet')) {
-          section.tabs.sort((a, b) => {
-            if (a.tabRenderer.selected && !b.tabRenderer.selected) return -1;
-            if (!a.tabRenderer.selected && b.tabRenderer.selected) return 1;
-            return (a.tabRenderer.title || '').localeCompare(b.tabRenderer.title || '');
-          });
-        }
+        section.tabs = sortSubscriptionTabs(section.tabs, sortMode);
 
         for (let j = 0; j < section.tabs.length; j++) {
           const tab = section.tabs[j];
@@ -413,6 +432,9 @@ export function transformYouTubeJson(r) {
           }
           if (content?.gridRenderer?.items) {
             let gridItems = filterItemsArray(content.gridRenderer.items, adBlockEnabled, blockUpsells, signinReminderEnabled);
+            if (subSearchQuery) {
+              gridItems = filterSubscriptionsQuery(gridItems, subSearchQuery);
+            }
             processVideoItems(gridItems, false);
             gridItems = hideVideo(gridItems);
             content.gridRenderer.items = gridItems;
@@ -651,6 +673,12 @@ function processShelves(shelves, shouldAddPreviews = true, adBlockEnabled = true
       if (hideMostRelevant && /^most relevant$/i.test(getShelfTitle(shelve.shelfRenderer).trim())) {
         continue;
       }
+      if (configRead('hideAiRecommendations') && isAiRecommendationShelf(shelve.shelfRenderer)) {
+        continue;
+      }
+      if (configRead('hideShoppingAndPromos') && isShoppingOrPromoItem(shelve)) {
+        continue;
+      }
 
       if (!shelve.shelfRenderer.tvhtml5Style) shelve.shelfRenderer.tvhtml5Style = { effects: {} };
       if (!shelve.shelfRenderer.tvhtml5Style.effects) shelve.shelfRenderer.tvhtml5Style.effects = {};
@@ -808,6 +836,7 @@ function addLongPress(items) {
         : item.lockupViewModel.rendererContext.commandContext.onLongPress.innertubeCommand.showMenuCommand.menu.menuRenderer.items;
       menuItems.push(button);
       restoreFeedbackMenuItems(item, menuItems);
+      addBlockChannelMenuItem(item, menuItems);
       continue;
     }
     if (!configRead('enableLongPress')) continue;
@@ -830,6 +859,7 @@ function addLongPress(items) {
       item: copiedItem
     });
     restoreFeedbackMenuItems(item, data.showMenuCommand.menu.menuRenderer.items);
+    addBlockChannelMenuItem(item, data.showMenuCommand.menu.menuRenderer.items);
     if (item.tileRenderer) {
       item.tileRenderer.onLongPressCommand = data;
     } else {
@@ -838,6 +868,21 @@ function addLongPress(items) {
       };
     }
   }
+}
+
+function addBlockChannelMenuItem(item, menuItems) {
+  if (!Array.isArray(menuItems)) return;
+  const info = extractChannelInfo(item);
+  if (!info.name && !info.browseId) return;
+  const alreadyPresent = menuItems.some(m => m?.menuServiceItemRenderer?.serviceEndpoint?.customAction?.action === 'BLOCK_CHANNEL');
+  if (alreadyPresent) return;
+  menuItems.push(MenuServiceItemRenderer(t('videoMenu.blockChannel'), {
+    clickTrackingParams: null,
+    customAction: {
+      action: 'BLOCK_CHANNEL',
+      parameters: info
+    }
+  }));
 }
 
 function getFeedbackPanel(item) {

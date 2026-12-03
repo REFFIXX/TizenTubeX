@@ -810,6 +810,190 @@ export default function modernUI(update, parameters) {
             ]
         },
         {
+            name: t('settings.options.xtremePlayback.title'),
+            icon: 'VIDEO_QUALITY',
+            value: null,
+            menuId: 'tt-xtreme-playback',
+            menuHeader: {
+                title: t('settings.options.xtremePlayback.title'),
+                subtitle: t('settings.options.xtremePlayback.subtitle')
+            },
+            options: [
+                {
+                    name: t('settings.options.xtremePlayback.enable'),
+                    subtitle: t('settings.options.xtremePlayback.enableSub'),
+                    icon: 'VIDEO_QUALITY',
+                    value: 'enableXtremePlayback'
+                },
+                {
+                    name: t('settings.options.xtremePlayback.avoidDropping'),
+                    value: 'xtremeAvoidDroppingCodecs'
+                },
+                {
+                    name: t('settings.options.xtremePlayback.adaptiveDowngrade'),
+                    value: 'xtremeAdaptiveDowngrade'
+                },
+                {
+                    name: t('settings.options.xtremePlayback.perfHudMode.title'),
+                    icon: 'INFO',
+                    value: null,
+                    menuId: 'tt-perf-hud-mode',
+                    menuHeader: {
+                        title: t('settings.options.xtremePlayback.perfHudMode.title'),
+                        subtitle: t('settings.options.xtremePlayback.perfHudMode.subtitle')
+                    },
+                    options: [
+                        { name: t('settings.options.xtremePlayback.perfHudMode.off'), key: 'performanceHudMode', value: 'off' },
+                        { name: t('settings.options.xtremePlayback.perfHudMode.toast'), key: 'performanceHudMode', value: 'toast' },
+                        { name: t('settings.options.xtremePlayback.perfHudMode.overlay'), key: 'performanceHudMode', value: 'overlay' }
+                    ]
+                },
+                buttonItem(
+                    { title: t('settings.options.xtremePlayback.resetHealth'), subtitle: t('settings.options.xtremePlayback.resetHealthSub') },
+                    { icon: 'REFRESH' },
+                    [{ customAction: { action: 'RESET_DECODER_HEALTH' } }]
+                )
+            ]
+        },
+        {
+            name: t('settings.options.feedControl.title'),
+            icon: 'SUBSCRIPTIONS',
+            value: null,
+            menuId: 'tt-feed-control',
+            menuHeader: {
+                title: t('settings.options.feedControl.title'),
+                subtitle: t('settings.options.feedControl.subtitle')
+            },
+            options: [
+                {
+                    name: t('settings.options.feedControl.subscriptionsFirst'),
+                    subtitle: t('settings.options.feedControl.subscriptionsFirstSub'),
+                    icon: 'SUBSCRIPTIONS',
+                    value: 'subscriptionsFirst'
+                },
+                {
+                    name: t('settings.options.feedControl.hideShopping'),
+                    value: 'hideShoppingAndPromos'
+                },
+                {
+                    name: t('settings.options.feedControl.hideAi'),
+                    value: 'hideAiRecommendations'
+                },
+                {
+                    name: t('settings.options.feedControl.sortOrder.title'),
+                    value: null,
+                    menuId: 'tt-sub-sort-order',
+                    menuHeader: {
+                        title: t('settings.options.feedControl.sortOrder.title'),
+                        subtitle: t('settings.options.feedControl.sortOrder.subtitle')
+                    },
+                    options: [
+                        { name: t('settings.options.feedControl.sortOrder.default'), key: 'subscriptionsSortOrder', value: 'default' },
+                        { name: t('settings.options.feedControl.sortOrder.latest'), key: 'subscriptionsSortOrder', value: 'latest' },
+                        { name: t('settings.options.feedControl.sortOrder.alphabetical'), key: 'subscriptionsSortOrder', value: 'alphabetical' }
+                    ]
+                },
+                buttonItem(
+                    { title: t('settings.options.feedControl.searchSubs'), subtitle: t('settings.options.feedControl.searchSubsSub') },
+                    { icon: 'SEARCH' },
+                    [{ customAction: { action: 'SEARCH_SUBSCRIPTIONS' } }]
+                ),
+                buttonItem(
+                    { title: t('settings.options.feedControl.clearSearchSubs') },
+                    { icon: 'CLOSE' },
+                    [{ customAction: { action: 'CLEAR_SUBSCRIPTIONS_SEARCH' } }]
+                ),
+                buttonItem(
+                    { title: t('settings.options.feedControl.blockedChannels'), subtitle: t('settings.options.feedControl.blockedChannelsSub') },
+                    { icon: 'VISIBILITY_OFF' },
+                    [{ customAction: { action: 'MANAGE_BLOCKED_CHANNELS' } }]
+                ),
+                buttonItem(
+                    { title: t('settings.options.feedControl.customFilters'), subtitle: t('settings.options.feedControl.customFiltersSub') },
+                    { icon: 'FILTER' },
+                    [{ customAction: { action: 'MANAGE_CONTENT_FILTERS' } }]
+                )
+            ]
+        },
+        {
+            name: t('settings.options.themeStudio.title'),
+            icon: 'STAR',
+            value: null,
+            menuId: 'tt-theme-studio',
+            menuHeader: {
+                title: t('settings.options.themeStudio.title'),
+                subtitle: t('settings.options.themeStudio.subtitle')
+            },
+            options: [
+                {
+                    name: t('settings.options.themeStudio.preset.title'),
+                    value: null,
+                    menuId: 'tt-theme-preset',
+                    menuHeader: {
+                        title: t('settings.options.themeStudio.preset.title'),
+                        subtitle: t('settings.options.themeStudio.preset.subtitle')
+                    },
+                    options: [
+                        { name: t('settings.options.themeStudio.preset.youtube'), key: 'themePreset', value: 'youtube' },
+                        { name: t('settings.options.themeStudio.preset.amoled'), key: 'themePreset', value: 'amoled' },
+                        { name: t('settings.options.themeStudio.preset.monokai'), key: 'themePreset', value: 'monokai' },
+                        { name: t('settings.options.themeStudio.preset.minimalist'), key: 'themePreset', value: 'minimalist' }
+                    ]
+                },
+                {
+                    name: t('settings.options.themeStudio.accent.title'),
+                    value: null,
+                    menuId: 'tt-theme-accent',
+                    menuHeader: {
+                        title: t('settings.options.themeStudio.accent.title'),
+                        subtitle: t('settings.options.themeStudio.accent.subtitle')
+                    },
+                    options: [
+                        { name: t('settings.options.themeStudio.accent.default'), key: 'themeAccentColor', value: 'default' },
+                        { name: t('settings.options.themeStudio.accent.pink'), key: 'themeAccentColor', value: '#FF6188' },
+                        { name: t('settings.options.themeStudio.accent.cyan'), key: 'themeAccentColor', value: '#78DCE8' },
+                        { name: t('settings.options.themeStudio.accent.yellow'), key: 'themeAccentColor', value: '#FFD866' },
+                        { name: t('settings.options.themeStudio.accent.green'), key: 'themeAccentColor', value: '#A9DC76' },
+                        { name: t('settings.options.themeStudio.accent.purple'), key: 'themeAccentColor', value: '#AB9DF2' },
+                        { name: t('settings.options.themeStudio.accent.orange'), key: 'themeAccentColor', value: '#FC9867' }
+                    ]
+                },
+                {
+                    name: t('settings.options.themeStudio.density.title'),
+                    value: null,
+                    menuId: 'tt-layout-density',
+                    menuHeader: {
+                        title: t('settings.options.themeStudio.density.title'),
+                        subtitle: t('settings.options.themeStudio.density.subtitle')
+                    },
+                    options: [
+                        { name: t('settings.options.themeStudio.density.default'), key: 'layoutDensity', value: 'default' },
+                        { name: t('settings.options.themeStudio.density.compact'), key: 'layoutDensity', value: 'compact' },
+                        { name: t('settings.options.themeStudio.density.spacious'), key: 'layoutDensity', value: 'spacious' }
+                    ]
+                },
+                {
+                    name: t('settings.options.themeStudio.reducedMotion'),
+                    value: 'enableReducedMotion'
+                },
+                buttonItem(
+                    { title: t('settings.options.themeStudio.saveProfile') },
+                    { icon: 'DOWN_ARROW' },
+                    [{ customAction: { action: 'SAVE_CUSTOM_THEME' } }]
+                ),
+                buttonItem(
+                    { title: t('settings.options.themeStudio.loadProfile') },
+                    { icon: 'REFRESH' },
+                    [{ customAction: { action: 'LOAD_CUSTOM_THEME' } }]
+                ),
+                buttonItem(
+                    { title: t('settings.options.themeStudio.exportProfile') },
+                    { icon: 'OPEN_IN_NEW' },
+                    [{ customAction: { action: 'EXPORT_THEME_JSON' } }]
+                )
+            ]
+        },
+        {
             name: t('settings.options.backup.title'),
             icon: 'SETTINGS',
             value: null,

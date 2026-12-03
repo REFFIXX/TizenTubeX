@@ -16,6 +16,7 @@ const proxyPort = 8201;
 const USERSCRIPT_ROUTE = '/__tizentubex__/userScript.js';
 const PING_ROUTE = '/__tizentubex__/ping';
 const BACKUP_ROUTE = '/__tizentubex__/backup';
+const THEMES_ROUTE = '/__tizentubex__/themes';
 const MIN_VALID_EPOCH = Date.UTC(2024, 0, 1);
 const RENEW_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -186,6 +187,7 @@ function startServer(options) {
     const caKeyPath = opts.caKeyPath || '/home/owner/share/tizentubex-ca.key';
     const certCacheDir = opts.certCacheDir || '/home/owner/share';
     const backupFilePath = opts.backupPath || path.join(certCacheDir, 'tizentubex-settings-backup.json');
+    const themesFilePath = opts.themesPath || path.join(certCacheDir, 'tizentubex-custom-themes.json');
     const listenPort = opts.port !== undefined ? opts.port : proxyPort;
     const listenHost = opts.host || (process.platform === 'linux' ? '127.0.0.2' : '127.0.0.1');
     const nowFn = opts.nowFn || Date.now;
@@ -268,6 +270,63 @@ function startServer(options) {
         });
     }
 
+    function handleJsonStoreRoute(request, response, targetFilePath) {
+        if (request.method === 'GET') {
+            try {
+                if (!fs.existsSync(targetFilePath)) {
+                    response.writeHead(404, { 'content-type': 'application/json', 'content-length': '21', 'connection': 'close' });
+                    return response.end('{"error":"not_found"}');
+                }
+                const data = fs.readFileSync(targetFilePath, 'utf8');
+                response.writeHead(200, {
+                    'content-type': 'application/json; charset=utf-8',
+                    'cache-control': 'no-store',
+                    'content-length': Buffer.byteLength(data, 'utf8'),
+                    'connection': 'close'
+                });
+                return response.end(data);
+            } catch (_) {
+                response.writeHead(500, { 'content-type': 'application/json', 'content-length': '23', 'connection': 'close' });
+                return response.end('{"error":"read_failed"}');
+            }
+        }
+        if (request.method === 'POST') {
+            const bodyChunks = [];
+            let bodySize = 0;
+            let tooLarge = false;
+            request.on('data', chunk => {
+                bodySize += chunk.length;
+                if (bodySize > 262144) {
+                    tooLarge = true;
+                    return;
+                }
+                bodyChunks.push(chunk);
+            });
+            request.on('end', () => {
+                if (tooLarge) {
+                    response.writeHead(413, { 'content-type': 'application/json', 'content-length': '21', 'connection': 'close' });
+                    return response.end('{"error":"too_large"}');
+                }
+                try {
+                    const raw = Buffer.concat(bodyChunks).toString('utf8');
+                    JSON.parse(raw);
+                    fs.writeFileSync(targetFilePath, raw, 'utf8');
+                    response.writeHead(200, {
+                        'content-type': 'application/json',
+                        'content-length': '11',
+                        'connection': 'close'
+                    });
+                    return response.end('{"ok":true}');
+                } catch (_) {
+                    response.writeHead(400, { 'content-type': 'application/json', 'content-length': '24', 'connection': 'close' });
+                    return response.end('{"error":"invalid_json"}');
+                }
+            });
+            return true;
+        }
+        return false;
+    }
+
     function handleMitmHttpRequest(hostname, port, request, response) {
         const pathname = (request.url || '/').split('?')[0];
 
@@ -283,59 +342,11 @@ function startServer(options) {
         }
 
         if (pathname === BACKUP_ROUTE) {
-            if (request.method === 'GET') {
-                try {
-                    if (!fs.existsSync(backupFilePath)) {
-                        response.writeHead(404, { 'content-type': 'application/json', 'content-length': '21', 'connection': 'close' });
-                        return response.end('{"error":"not_found"}');
-                    }
-                    const data = fs.readFileSync(backupFilePath, 'utf8');
-                    response.writeHead(200, {
-                        'content-type': 'application/json; charset=utf-8',
-                        'cache-control': 'no-store',
-                        'content-length': Buffer.byteLength(data, 'utf8'),
-                        'connection': 'close'
-                    });
-                    return response.end(data);
-                } catch (_) {
-                    response.writeHead(500, { 'content-type': 'application/json', 'content-length': '23', 'connection': 'close' });
-                    return response.end('{"error":"read_failed"}');
-                }
-            }
-            if (request.method === 'POST') {
-                const bodyChunks = [];
-                let bodySize = 0;
-                let tooLarge = false;
-                request.on('data', chunk => {
-                    bodySize += chunk.length;
-                    if (bodySize > 262144) {
-                        tooLarge = true;
-                        return;
-                    }
-                    bodyChunks.push(chunk);
-                });
-                request.on('end', () => {
-                    if (tooLarge) {
-                        response.writeHead(413, { 'content-type': 'application/json', 'content-length': '21', 'connection': 'close' });
-                        return response.end('{"error":"too_large"}');
-                    }
-                    try {
-                        const raw = Buffer.concat(bodyChunks).toString('utf8');
-                        JSON.parse(raw);
-                        fs.writeFileSync(backupFilePath, raw, 'utf8');
-                        response.writeHead(200, {
-                            'content-type': 'application/json',
-                            'content-length': '11',
-                            'connection': 'close'
-                        });
-                        return response.end('{"ok":true}');
-                    } catch (_) {
-                        response.writeHead(400, { 'content-type': 'application/json', 'content-length': '24', 'connection': 'close' });
-                        return response.end('{"error":"invalid_json"}');
-                    }
-                });
-                return;
-            }
+            if (handleJsonStoreRoute(request, response, backupFilePath)) return;
+        }
+
+        if (pathname === THEMES_ROUTE) {
+            if (handleJsonStoreRoute(request, response, themesFilePath)) return;
         }
 
         if (pathname === USERSCRIPT_ROUTE) {
@@ -614,5 +625,6 @@ startServer.MIN_VALID_EPOCH = MIN_VALID_EPOCH;
 startServer.USERSCRIPT_ROUTE = USERSCRIPT_ROUTE;
 startServer.PING_ROUTE = PING_ROUTE;
 startServer.BACKUP_ROUTE = BACKUP_ROUTE;
+startServer.THEMES_ROUTE = THEMES_ROUTE;
 
 module.exports = startServer;

@@ -268,6 +268,27 @@ test('Proxy /__tizentubex__/backup persists and restores settings JSON (#777)', 
     });
     assert(getResp.includes('200 OK') && getResp.includes('"preferredVideoQuality":"2160p"'));
 
+    const sampleTheme = JSON.stringify({ themePreset: 'amoled', themeAccentColor: '#78DCE8' });
+    const postThemeSock = await connectTls();
+    const postThemeResp = await new Promise((resolve) => {
+      let data = '';
+      postThemeSock.on('data', c => data += c.toString('utf8'));
+      postThemeSock.on('end', () => resolve(data));
+      postThemeSock.write(
+        `POST ${startServer.THEMES_ROUTE} HTTP/1.1\r\nHost: www.youtube.com\r\nContent-Type: application/json\r\nContent-Length: ${Buffer.byteLength(sampleTheme)}\r\nConnection: close\r\n\r\n${sampleTheme}`
+      );
+    });
+    assert(postThemeResp.includes('200 OK') && postThemeResp.includes('"ok":true'));
+
+    const getThemeSock = await connectTls();
+    const getThemeResp = await new Promise((resolve) => {
+      let data = '';
+      getThemeSock.on('data', c => data += c.toString('utf8'));
+      getThemeSock.on('end', () => resolve(data));
+      getThemeSock.write(`GET ${startServer.THEMES_ROUTE} HTTP/1.1\r\nHost: www.youtube.com\r\nConnection: close\r\n\r\n`);
+    });
+    assert(getThemeResp.includes('200 OK') && getThemeResp.includes('"themePreset":"amoled"'));
+
     // /youtubei/v1/player/ad_break returns clean empty {} JSON instead of erroring
     const adBreakSock = await connectTls();
     const adBreakResp = await new Promise((resolve) => {
