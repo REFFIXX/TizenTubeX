@@ -20,7 +20,8 @@ const {
 } = await import('../mods/features/xtremePlayback.js');
 const {
   parseCobaltVersion,
-  buildPerformanceHudSnapshot
+  buildPerformanceHudSnapshot,
+  escapeHtml
 } = await import('../mods/features/performanceHud.js');
 const {
   isShoppingOrPromoItem,
@@ -69,9 +70,20 @@ test('Xtreme Playback Engine prefers 2160p60, probes MSE support, and avoids fra
   assert.equal(evaluatePlaybackHealth({ droppedFrames: 45, totalFrames: 300, stallCount: 0, bufferAheadSec: 10 }), 'step_down_drops');
   assert.equal(evaluatePlaybackHealth({ droppedFrames: 0, totalFrames: 100, stallCount: 2, bufferAheadSec: 1.5 }), 'step_down_buffer');
   assert.equal(getNextLowerQuality('hd2160', [{ quality: 'hd2160' }, { quality: 'hd1440' }, { quality: 'hd1080' }]), 'hd1440');
+  assert.equal(
+    getNextLowerQuality('hd2160_hdr', [
+      { quality: 'hd2160_hdr', qualityLabel: '2160p60 HDR' },
+      { quality: 'hd1440', qualityLabel: '1440p60' },
+      { quality: 'hd1080', qualityLabel: '1080p60' },
+      { quality: 'small', qualityLabel: '240p' }
+    ]),
+    'hd1440',
+    'Non-standard hd2160_hdr quality ID must step down strictly one tier to hd1440, never straight to small'
+  );
 });
 
 test('Performance HUD parses Cobalt version and computes drop ratio + buffer health snapshot', () => {
+  assert.equal(escapeHtml('<script>"test"&\'x\'</script>'), '&lt;script&gt;&quot;test&quot;&amp;&#39;x&#39;&lt;/script&gt;');
   assert.equal(parseCobaltVersion('Mozilla/5.0 Cobalt/24.lts.3.1032-gold'), 'Cobalt 24.lts.3.1032-gold');
   const snap = buildPerformanceHudSnapshot({
     stats: {
@@ -234,4 +246,57 @@ test('dist/userScript.js end-to-end applies Ultimate Feed Control (blockedChanne
   const items = shelves[0].shelfRenderer.content.horizontalListRenderer.items;
   assert.equal(items.length, 1, 'Shopping, blocked channel, and keyword filter items stripped');
   assert.equal(items[0].tileRenderer.contentId, 'keep1');
+
+  // Verify subscription search filters shelf items inside tvSecondaryNavRenderer
+  ctx.window.__ttxSubscriptionSearchQuery = 'sciencetv';
+  const subBrowse = {
+    contents: {
+      tvBrowseRenderer: {
+        content: {
+          tvSecondaryNavRenderer: {
+            sections: [
+              {
+                tvSecondaryNavSectionRenderer: {
+                  tabs: [
+                    {
+                      tabRenderer: {
+                        selected: true,
+                        content: {
+                          tvSurfaceContentRenderer: {
+                            content: {
+                              sectionListRenderer: {
+                                contents: [
+                                  {
+                                    shelfRenderer: {
+                                      shelfHeaderRenderer: { title: { simpleText: 'Subscriptions' } },
+                                      content: {
+                                        horizontalListRenderer: {
+                                          items: [
+                                            { tileRenderer: { style: 'TILE_STYLE_YTLR_DEFAULT', contentId: 'match1', metadata: { tileMetadataRenderer: { title: { simpleText: 'Physics Explained' }, lines: [{ lineRenderer: { items: [{ lineItemRenderer: { text: { simpleText: 'ScienceTV' } } }] } }] } } } },
+                                            { tileRenderer: { style: 'TILE_STYLE_YTLR_DEFAULT', contentId: 'other1', metadata: { tileMetadataRenderer: { title: { simpleText: 'Gaming Stream' }, lines: [{ lineRenderer: { items: [{ lineItemRenderer: { text: { simpleText: 'GameCh' } } }] } }] } } } }
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  };
+  const outSub = ctx.JSON.parse(JSON.stringify(subBrowse));
+  const subShelves = outSub.contents.tvBrowseRenderer.content.tvSecondaryNavRenderer.sections[0].tvSecondaryNavSectionRenderer.tabs[0].tabRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer.contents;
+  assert.equal(subShelves[0].shelfRenderer.content.horizontalListRenderer.items.length, 1);
+  assert.equal(subShelves[0].shelfRenderer.content.horizontalListRenderer.items[0].tileRenderer.contentId, 'match1');
 });

@@ -7,6 +7,15 @@ const HUD_ELEMENT_ID = 'ttx-perf-hud';
 const REFRESH_MS = 1000;
 const PROXY_CHECK_TTL_MS = 60000;
 
+export function escapeHtml(str) {
+    return String(str === undefined || str === null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 export function parseCobaltVersion(userAgent) {
     if (!userAgent || typeof userAgent !== 'string') return 'Unknown';
     const cobaltMatch = userAgent.match(/Cobalt\/([^\s;)]+)/i);
@@ -104,6 +113,10 @@ class PerformanceHudOverlay {
     constructor() {
         onPlayer((player) => {
             this.#player = player;
+            if (this.#player && !this.#player.__ttxHudBound) {
+                this.#player.__ttxHudBound = true;
+                this.#player.addEventListener('onStateChange', () => this.#syncVisibility());
+            }
             this.#syncVisibility();
         });
 
@@ -117,15 +130,21 @@ class PerformanceHudOverlay {
         window.addEventListener('keydown', (evt) => {
             if (evt.keyCode === 405 && this.#isWatching()) {
                 evt.preventDefault();
+                evt.stopImmediatePropagation();
                 togglePerformanceHudOverlay();
             }
         }, true);
     }
 
     #isWatching() {
+        const statsObj = this.#player?.getVideoStats?.();
+        if (statsObj && Object.values(statsObj).includes('shortspage')) return false;
         if (typeof location !== 'undefined' && location.hash.includes('/watch')) return true;
         const watchDefault = document.querySelector('ytlr-watch-default');
-        return Boolean(watchDefault && watchDefault.getAttribute('hybridnavfocusable') === 'true');
+        if (watchDefault && watchDefault.getAttribute('hybridnavfocusable') === 'true') return true;
+        const state = this.#player?.getPlayerStateObject?.();
+        const vid = this.#player?.getVideoData?.()?.video_id;
+        return Boolean(vid && (state?.isPlaying || state?.isBuffering));
     }
 
     #checkProxyHealth() {
@@ -142,7 +161,7 @@ class PerformanceHudOverlay {
     }
 
     #ensureElement() {
-        if (this.#container && this.#container.isConnected) return this.#container;
+        if (this.#container && document.body && document.body.contains(this.#container)) return this.#container;
         if (!document.body) return null;
         const el = document.createElement('div');
         el.id = HUD_ELEMENT_ID;
@@ -220,13 +239,13 @@ class PerformanceHudOverlay {
         el.innerHTML = [
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;border-bottom:1px solid #403E41;padding-bottom:4px;">',
             '<span style="color:#FF6188;font-weight:700;letter-spacing:0.5px;">TIZEN<span style="color:#FCFCFA;">TUBE</span><span style="color:#78DCE8;">X</span> HUD</span>',
-            `<span style="color:#AB9DF2;font-size:15px;">${snap.cobaltVersion}</span>`,
+            `<span style="color:#AB9DF2;font-size:15px;">${escapeHtml(snap.cobaltVersion)}</span>`,
             '</div>',
-            `<div style="display:flex;justify-content:space-between;"><span style="color:#939293;">Stream</span><span>${snap.resolution} @ ${snap.fps}fps &bull; <strong style="color:#78DCE8;">${snap.videoCodec}</strong> / ${snap.audioCodec}</span></div>`,
-            `<div style="display:flex;justify-content:space-between;"><span style="color:#939293;">Color / Quality</span><span><strong style="color:${hdrColor};">${snap.hdr}</strong> &bull; Target: ${snap.selectedQuality}</span></div>`,
-            `<div style="display:flex;justify-content:space-between;"><span style="color:#939293;">Frames</span><span style="color:${dropColor};">${snap.droppedFrames} dropped / ${snap.totalFrames} (${snap.dropPercent}%)</span></div>`,
-            `<div style="display:flex;justify-content:space-between;"><span style="color:#939293;">Bitrate / Buffer</span><span>${snap.bitrateLabel} &bull; <span style="color:${bufColor};">${snap.bufferSeconds}s (${snap.bufferHealth})</span></span></div>`,
-            `<div style="display:flex;justify-content:space-between;"><span style="color:#939293;">Engine / Proxy</span><span style="color:#A9DC76;">${snap.engineState} &bull; ${snap.proxyHealth}</span></div>`
+            `<div style="display:flex;justify-content:space-between;"><span style="color:#939293;">Stream</span><span>${escapeHtml(snap.resolution)} @ ${escapeHtml(snap.fps)}fps &bull; <strong style="color:#78DCE8;">${escapeHtml(snap.videoCodec)}</strong> / ${escapeHtml(snap.audioCodec)}</span></div>`,
+            `<div style="display:flex;justify-content:space-between;"><span style="color:#939293;">Color / Quality</span><span><strong style="color:${hdrColor};">${escapeHtml(snap.hdr)}</strong> &bull; Target: ${escapeHtml(snap.selectedQuality)}</span></div>`,
+            `<div style="display:flex;justify-content:space-between;"><span style="color:#939293;">Frames</span><span style="color:${dropColor};">${escapeHtml(snap.droppedFrames)} dropped / ${escapeHtml(snap.totalFrames)} (${escapeHtml(snap.dropPercent)}%)</span></div>`,
+            `<div style="display:flex;justify-content:space-between;"><span style="color:#939293;">Bitrate / Buffer</span><span>${escapeHtml(snap.bitrateLabel)} &bull; <span style="color:${bufColor};">${escapeHtml(snap.bufferSeconds)}s (${escapeHtml(snap.bufferHealth)})</span></span></div>`,
+            `<div style="display:flex;justify-content:space-between;"><span style="color:#939293;">Engine / Proxy</span><span style="color:#A9DC76;">${escapeHtml(snap.engineState)} &bull; ${escapeHtml(snap.proxyHealth)}</span></div>`
         ].join('');
     }
 }

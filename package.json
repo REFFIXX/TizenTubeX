@@ -1,7 +1,7 @@
 {
   "name": "@reffixx/tizentubex",
   "appName": "TizenTubeX",
-  "version": "2.0.0-beta.1",
+  "version": "2.0.0-beta.2",
   "description": "TizenTubeX is an ad-free, sponsor-free 4K HDR YouTube solution with Monokai Pro Dark UI for Samsung Tizen TVs.",
   "packageType": "mods",
   "websiteURL": "https://youtube.com/tv?additionalDataUrl=http%3A%2F%2Flocalhost%3A8195%2Fdial%2Fapps%2FYouTube",

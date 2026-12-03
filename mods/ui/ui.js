@@ -221,11 +221,24 @@ function execute_once_dom_loaded() {
   }
 
   if (configRead('subscriptionsFirst')) {
-    resolveCommand({
-      browseEndpoint: {
-        browseId: 'FEsubscriptions'
-      }
-    });
+    const isProfilePicker = Boolean(
+      document.querySelector('ytlr-profile-selector, ytlr-account-switcher') ||
+      (typeof location !== 'undefined' && location.hash.toLowerCase().includes('profile'))
+    );
+    if (isProfilePicker) {
+      const navigateAfterProfile = () => {
+        if (typeof location !== 'undefined' && location.hash.toLowerCase().includes('profile')) return;
+        window.removeEventListener('hashchange', navigateAfterProfile);
+        resolveCommand({ browseEndpoint: { browseId: 'FEsubscriptions' } });
+      };
+      window.addEventListener('hashchange', navigateAfterProfile);
+    } else {
+      resolveCommand({
+        browseEndpoint: {
+          browseId: 'FEsubscriptions'
+        }
+      });
+    }
   } else if (configRead('reloadHomeOnStartup')) {
     if (configRead('launchToOnStartup')) {
       resolveCommand(JSON.parse(configRead('launchToOnStartup')));

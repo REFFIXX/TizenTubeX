@@ -43,6 +43,11 @@
             "misc": {
                 "title": "Diverse Indstillinger",
                 "options": {
+                    "blockPremiumUpsells": "Blokér YouTube Premium-reklamer og popups",
+                    "screensaverSuppression": "Hold TV-skærm vågen under afspilning",
+                    "resumeFix": "Genoptag altid fra sidst sete position",
+                    "hideSubscriptionsMostRelevant": "Skjul 'Mest relevante'-række i Abonnementer",
+                    "hideMembersOnlyVideos": "Skjul videoer kun for medlemmer",
                     "endScreenCards": "Skjul Slutskærmskort",
                     "youThereRenderer": "Aktivér 'Ser du stadig med?'-renderer",
                     "paidPromoOverlay": "Aktivér 'Indeholder betalt promovering'-overlay",
@@ -100,13 +105,34 @@
                         "title": "Foretrukken Videocodec",
                         "subtitle": "Vælg den foretrukne videocodec til afspilning"
                     },
+                    "videoQualityPriority": {
+                        "title": "Prioritet: Opløsning vs. Codec",
+                        "subtitle": "Vælg om højeste opløsning (4K) eller foretrukket codec vinder",
+                        "resolution": "Foretræk højeste opløsning (Behold 4K)",
+                        "codec": "Foretræk valgt codec"
+                    },
+                    "enableHdr": "Tillad HDR (slå fra hvis HDR ser for mørk ud)",
+                    "preferSurroundAudio": "Foretræk Surround Sound (5.1 AC-3/EC-3)",
+                    "resetSpeedPerVideo": "Nulstil afspilningshastighed til 1x for hver video",
+                    "holdToSpeed": {
+                        "title": "Hold OK for hurtig afspilning",
+                        "subtitle": "Midlertidig hastighed mens du holder OK-knappen nede",
+                        "off": "Fra"
+                    },
+                    "seekInterval": {
+                        "title": "Spolingsinterval",
+                        "subtitle": "Sekunder der spoles med Venstre/Højre på tidslinjen"
+                    },
                     "afr": "Automatisk Billedfrekvens",
                     "afrPauseDuration": {
                         "title": "Pausevarighed for Automatisk Billedfrekvens",
                         "subtitle": "Angiv varigheden (i sekunder) for at sætte videoafspilning på pause ved justering af billedfrekvens"
                     },
-                    "codecAny": "Any",
+                    "codecAny": "Alle",
+                    "qualityBest": "Bedst tilgængelig",
                     "qualityAuto": "Auto",
+                    "playbackInfoHud": "Vis Afspilningsinfo-HUD",
+                    "returnYouTubeDislike": "Vis Return YouTube Dislike-tæller",
                     "hideRelatedVideosPlayer": "Hide Related Videos"
                 }
             },
@@ -114,6 +140,7 @@
                 "title": "Brugerfladeindstillinger",
                 "subtitle": "Tilpas brugerfladen efter dine præferencer",
                 "options": {
+                    "monokaiTheme": "Monokai Pro Dark-tema",
                     "hideWatchedVideos": {
                         "title": "Skjul Sete Videoer",
                         "options": {
@@ -172,9 +199,11 @@
                             "enableClock": "Enable Clock",
                             "isClock12HourFormat": "Use 12-Hour Format for Clock",
                             "clockShowSeconds": "Show Seconds on Clock",
-                            "clockHideWhenVideoPlaying": "Hide Clock While Video is Playing"
+                            "clockHideWhenVideoPlaying": "Hide Clock While Video is Playing",
+                            "showVideoEndTime": "Vis sluttidspunkt (Slutter HH:MM)"
                         }
                     },
+                    "enableSidebarRefreshButton": "Vis Opdatér-knap i sidebaren",
                     "disableEnlargingThumbnails": "Disable Enlarged Thumbnails",
                     "enableShrinkingThumbnails": "Enable Shrinked Thumbnails",
                     "sortSidebarContents": {

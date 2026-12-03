@@ -428,6 +428,21 @@ export function transformYouTubeJson(r) {
           if (content?.sectionListRenderer?.contents) {
             let tabContents = filterItemsArray(content.sectionListRenderer.contents, adBlockEnabled, blockUpsells, signinReminderEnabled);
             tabContents = processShelves(tabContents, true, adBlockEnabled, blockUpsells, signinReminderEnabled);
+            if (subSearchQuery) {
+              tabContents = tabContents.filter(shelfWrap => {
+                const sr = shelfWrap?.shelfRenderer;
+                if (!sr) return true;
+                if (Array.isArray(sr.content?.horizontalListRenderer?.items)) {
+                  sr.content.horizontalListRenderer.items = filterSubscriptionsQuery(sr.content.horizontalListRenderer.items, subSearchQuery);
+                  return sr.content.horizontalListRenderer.items.length > 0;
+                }
+                if (Array.isArray(sr.content?.gridRenderer?.items)) {
+                  sr.content.gridRenderer.items = filterSubscriptionsQuery(sr.content.gridRenderer.items, subSearchQuery);
+                  return sr.content.gridRenderer.items.length > 0;
+                }
+                return true;
+              });
+            }
             content.sectionListRenderer.contents = tabContents;
           }
           if (content?.gridRenderer?.items) {

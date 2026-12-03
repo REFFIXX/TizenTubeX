@@ -189,19 +189,57 @@ export function evaluatePlaybackHealth({ droppedFrames = 0, totalFrames = 0, sta
     return 'healthy';
 }
 
-export function getNextLowerQuality(currentQuality, availableQualities) {
-    if (!Array.isArray(availableQualities) || availableQualities.length === 0) return null;
-    const availableCodes = availableQualities.map(q => q && q.quality).filter(Boolean);
-    const curIdx = QUALITY_LADDER.indexOf(currentQuality);
-    if (curIdx !== -1) {
-        for (let i = curIdx + 1; i < QUALITY_LADDER.length; i++) {
-            if (availableCodes.includes(QUALITY_LADDER[i])) {
-                return QUALITY_LADDER[i];
-            }
+const QUALITY_TO_HEIGHT = {
+    hd2160: 2160,
+    hd1440: 1440,
+    hd1080: 1080,
+    hd720: 720,
+    large: 480,
+    medium: 360,
+    small: 240
+};
+
+function resolveQualityHeight(q) {
+    const code = typeof q === 'string' ? q : q?.quality;
+    const label = typeof q === 'object' ? String(q?.qualityLabel || '') : '';
+    const labelMatch = label.match(/(\d{3,4})p/i);
+    if (labelMatch) return parseInt(labelMatch[1], 10);
+    if (code) {
+        const lower = code.toLowerCase();
+        for (const k of Object.keys(QUALITY_TO_HEIGHT)) {
+            if (lower === k || lower.startsWith(k + '_')) return QUALITY_TO_HEIGHT[k];
         }
     }
-    const nonAuto = availableCodes.filter(c => c !== 'auto' && c !== currentQuality);
-    return nonAuto.length > 0 ? nonAuto[nonAuto.length - 1] : null;
+    return 0;
+}
+
+export function getNextLowerQuality(currentQuality, availableQualities) {
+    if (!Array.isArray(availableQualities) || availableQualities.length === 0) return null;
+    const curHeight = resolveQualityHeight(
+        availableQualities.find(q => q?.quality === currentQuality) || currentQuality
+    );
+    const ranked = availableQualities
+        .filter(q => q && q.quality && q.quality !== 'auto' && q.quality !== currentQuality)
+        .map(q => ({ quality: q.quality, height: resolveQualityHeight(q) }))
+        .sort((a, b) => b.height - a.height);
+
+    if (curHeight > 0) {
+        const strictlyLower = ranked.find(r => r.height > 0 && r.height < curHeight);
+        if (strictlyLower) return strictlyLower.quality;
+    }
+
+    const baseCode = typeof currentQuality === 'string'
+        ? QUALITY_LADDER.find(k => currentQuality === k || currentQuality.startsWith(k + '_'))
+        : null;
+    const availableCodes = availableQualities.map(q => q && q.quality).filter(Boolean);
+    const curIdx = baseCode ? QUALITY_LADDER.indexOf(baseCode) : -1;
+    if (curIdx !== -1) {
+        for (let i = curIdx + 1; i < QUALITY_LADDER.length; i++) {
+            const match = availableCodes.find(c => c === QUALITY_LADDER[i] || c.startsWith(QUALITY_LADDER[i] + '_'));
+            if (match) return match;
+        }
+    }
+    return ranked.length > 0 ? ranked[0].quality : null;
 }
 
 class XtremePlaybackEngine {
@@ -209,6 +247,7 @@ class XtremePlaybackEngine {
     #video = null;
     #pollTimer = null;
     #stallCount = 0;
+    #lastSeekAt = 0;
     #lastVideoId = null;
     #activeCodec = null;
     #lastAction = 'Idle';
@@ -223,18 +262,24 @@ class XtremePlaybackEngine {
         });
     }
 
+    #bindVideo(video) {
+        if (!video || video.__ttxXtremeBound) return;
+        video.__ttxXtremeBound = true;
+        video.addEventListener('seeking', () => {
+            this.#lastSeekAt = Date.now();
+        });
+        video.addEventListener('waiting', () => {
+            if (!video.paused && Date.now() - this.#lastSeekAt > 2500) {
+                this.#stallCount++;
+            }
+        });
+        video.addEventListener('playing', () => {
+            this.#ensurePolling();
+        });
+    }
+
     #bindEvents() {
-        if (this.#video && !this.#video.__ttxXtremeBound) {
-            this.#video.__ttxXtremeBound = true;
-            this.#video.addEventListener('waiting', () => {
-                if (this.#video && !this.#video.paused) {
-                    this.#stallCount++;
-                }
-            });
-            this.#video.addEventListener('playing', () => {
-                this.#ensurePolling();
-            });
-        }
+        this.#bindVideo(this.#video);
 
         if (this.#player && !this.#player.__ttxXtremePlayerBound) {
             this.#player.__ttxXtremePlayerBound = true;
@@ -277,7 +322,11 @@ class XtremePlaybackEngine {
     #tick() {
         if (!configRead('enableXtremePlayback')) return;
         const player = this.#player;
-        const video = this.#video || document.querySelector('video');
+        const video = document.querySelector('video') || this.#video;
+        if (video && video !== this.#video) {
+            this.#video = video;
+            this.#bindVideo(video);
+        }
         if (!player || !video || video.paused || video.ended) return;
 
         const stats = player.getStatsForNerds?.();
@@ -301,6 +350,9 @@ class XtremePlaybackEngine {
 
         if (health === 'healthy') {
             this.#healthyTicks++;
+            if (this.#stallCount > 0 && this.#healthyTicks % 3 === 0) {
+                this.#stallCount--;
+            }
             if (this.#healthyTicks === 5 && codec !== 'unknown') {
                 const resMatch = String(stats.resolution || '').match(/(\d+)x(\d+)(?:@([\d.]+))?/);
                 const height = resMatch ? parseInt(resMatch[2], 10) : 0;

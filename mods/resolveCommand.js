@@ -573,24 +573,33 @@ function openTvTextPrompt(title, initialValue, onSubmit) {
 
     const overlay = document.createElement('div');
     overlay.id = 'ttx-text-input-modal';
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483646;background:rgba(15,14,16,0.85);display:flex;align-items:center;justify-content:center;';
-    overlay.innerHTML = `
-        <div style="background:#221F22;border:2px solid #78DCE8;border-radius:14px;padding:28px 34px;min-width:540px;color:#FCFCFA;font-family:Roboto,Arial,sans-serif;">
-            <div style="font-size:28px;font-weight:700;margin-bottom:14px;color:#FFD866;">${title}</div>
-            <input id="ttx-prompt-input" type="text" style="width:100%;box-sizing:border-box;padding:14px 16px;font-size:24px;background:#2D2A2E;color:#FCFCFA;border:2px solid #403E41;border-radius:8px;outline:none;" />
-            <div style="margin-top:16px;display:flex;gap:12px;justify-content:flex-end;">
-                <button id="ttx-prompt-cancel" style="padding:10px 22px;font-size:20px;border-radius:8px;border:1px solid #403E41;background:#2D2A2E;color:#FCFCFA;">Cancel</button>
-                <button id="ttx-prompt-ok" style="padding:10px 24px;font-size:20px;border-radius:8px;border:none;background:#78DCE8;color:#221F22;font-weight:700;">OK</button>
-            </div>
-        </div>
-    `;
+    overlay.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483646;background:rgba(15,14,16,0.85);display:flex;align-items:center;justify-content:center;';
+    overlay.innerHTML = [
+        '<div style="background:#221F22;border:2px solid #78DCE8;border-radius:14px;padding:28px 34px;min-width:540px;color:#FCFCFA;font-family:Roboto,Arial,sans-serif;">',
+        '<div id="ttx-prompt-title" style="font-size:28px;font-weight:700;margin-bottom:14px;color:#FFD866;"></div>',
+        '<input id="ttx-prompt-input" type="text" style="width:100%;box-sizing:border-box;padding:14px 16px;font-size:24px;background:#2D2A2E;color:#FCFCFA;border:2px solid #403E41;border-radius:8px;outline:none;" />',
+        '<div style="margin-top:16px;display:flex;justify-content:flex-end;">',
+        '<button id="ttx-prompt-cancel" style="padding:10px 22px;font-size:20px;border-radius:8px;border:2px solid #403E41;background:#2D2A2E;color:#FCFCFA;">Cancel</button>',
+        '<button id="ttx-prompt-ok" style="padding:10px 24px;font-size:20px;margin-left:12px;border-radius:8px;border:2px solid transparent;background:#78DCE8;color:#221F22;font-weight:700;">OK</button>',
+        '</div>',
+        '</div>'
+    ].join('');
     document.body.appendChild(overlay);
 
+    const titleEl = document.getElementById('ttx-prompt-title');
     const input = document.getElementById('ttx-prompt-input');
-    const okBtn = document.getElementById('ttx-prompt-ok');
     const cancelBtn = document.getElementById('ttx-prompt-cancel');
+    const okBtn = document.getElementById('ttx-prompt-ok');
+    if (titleEl) titleEl.textContent = String(title || '');
     input.value = initialValue || '';
-    input.focus();
+
+    const setFocusOutline = (target) => {
+        input.style.borderColor = target === input ? '#FFD866' : '#403E41';
+        cancelBtn.style.borderColor = target === cancelBtn ? '#FFD866' : '#403E41';
+        okBtn.style.borderColor = target === okBtn ? '#FFD866' : 'transparent';
+        target.focus();
+    };
+    setFocusOutline(input);
 
     const close = () => overlay.remove();
     const submit = () => {
@@ -602,8 +611,26 @@ function openTvTextPrompt(title, initialValue, onSubmit) {
     cancelBtn.addEventListener('click', close);
     overlay.addEventListener('keydown', (e) => {
         e.stopPropagation();
-        if (e.keyCode === 13 && document.activeElement !== cancelBtn) submit();
-        else if (e.keyCode === 10009 || e.keyCode === 27) close();
+        if (e.keyCode === 40) {
+            e.preventDefault();
+            if (document.activeElement === input) setFocusOutline(okBtn);
+        } else if (e.keyCode === 38) {
+            e.preventDefault();
+            if (document.activeElement === okBtn || document.activeElement === cancelBtn) setFocusOutline(input);
+        } else if (e.keyCode === 37 && document.activeElement === okBtn) {
+            e.preventDefault();
+            setFocusOutline(cancelBtn);
+        } else if (e.keyCode === 39 && document.activeElement === cancelBtn) {
+            e.preventDefault();
+            setFocusOutline(okBtn);
+        } else if (e.keyCode === 13) {
+            e.preventDefault();
+            if (document.activeElement === cancelBtn) close();
+            else submit();
+        } else if (e.keyCode === 10009 || e.keyCode === 27) {
+            e.preventDefault();
+            close();
+        }
     }, true);
 }
 

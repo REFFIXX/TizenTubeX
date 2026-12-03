@@ -910,7 +910,7 @@ export default function modernUI(update, parameters) {
                 ),
                 buttonItem(
                     { title: t('settings.options.feedControl.customFilters'), subtitle: t('settings.options.feedControl.customFiltersSub') },
-                    { icon: 'FILTER' },
+                    { icon: 'VISIBILITY_OFF' },
                     [{ customAction: { action: 'MANAGE_CONTENT_FILTERS' } }]
                 )
             ]
