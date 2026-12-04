@@ -1,7 +1,7 @@
 import { buttonItem, showModal, overlayPanelItemListRenderer } from '../ui/ytUI.js';
 import { t } from 'i18next';
 
-export const DIAGNOSTICS_APP_VERSION = '1.0.3';
+export const DIAGNOSTICS_APP_VERSION = '1.0.4';
 const PROBE_TIMEOUT_MS = 3000;
 
 export function parseEngineVersion(userAgent) {

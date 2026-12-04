@@ -165,7 +165,7 @@ test('shouldAcceptUndoKey validates Back key codes and 4.5s expiry window', () =
 });
 
 test('diagnostics detects hardware codecs and parses Cobalt/WebView versions', () => {
-  assert.equal(DIAGNOSTICS_APP_VERSION, '1.0.3');
+  assert.equal(DIAGNOSTICS_APP_VERSION, '1.0.4');
   assert.equal(parseEngineVersion('Mozilla/5.0 Cobalt/24.lts.3'), 'Cobalt 24.lts.3');
   assert.equal(parseEngineVersion('Mozilla/5.0 Chrome/120.0.0.0'), 'WebView/120.0.0.0');
 
