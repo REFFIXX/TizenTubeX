@@ -228,6 +228,25 @@ export function patchResolveCommand() {
                                 ])
                             );
                         }
+
+                        if (!hasPopupCustomAction(items, 'TT_SETTINGS_SHOW')) {
+                            items.push(
+                                buttonItem(
+                                    { title: t('settings.ttSettings.title') },
+                                    { icon: 'SETTINGS' }, [
+                                    {
+                                        signalAction: {
+                                            signal: 'POPUP_BACK'
+                                        }
+                                    },
+                                    {
+                                        customAction: {
+                                            action: 'TT_SETTINGS_SHOW'
+                                        }
+                                    }
+                                ])
+                            );
+                        }
                     }
                 } else if (cmd?.watchEndpoint?.videoId) {
                     window.isPipPlaying = false;
