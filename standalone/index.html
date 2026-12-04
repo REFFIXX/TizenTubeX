@@ -72,6 +72,34 @@
             max-width: 1200px;
             white-space: pre-line;
         }
+
+        .splash-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 16px;
+            margin-top: 26px;
+        }
+
+        .splash-btn {
+            padding: 14px 28px;
+            font-size: 22px;
+            font-weight: 600;
+            font-family: Roboto, Arial, Helvetica, sans-serif;
+            border-radius: 10px;
+            border: 2px solid #403E41;
+            background-color: #2D2A2E;
+            color: #FCFCFA;
+            outline: none;
+            transition: transform 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+        }
+
+        .splash-btn.focused {
+            border-color: #FFD866;
+            background-color: #403E41;
+            color: #FFD866;
+            transform: scale(1.04);
+        }
     </style>
     <script>
         "use strict";
@@ -108,6 +136,8 @@
         var reachedProxyHost = "127.0.0.2";
         var launching = false;
         var currentApp = null;
+        var actionButtons = [];
+        var focusedActionIndex = 0;
 
         try {
             currentApp = tizen.application.getCurrentApplication();
@@ -116,10 +146,23 @@
         var pkgId = currentApp ? currentApp.appInfo.packageId : "ttx2K8m4R9";
         var serviceId = pkgId + ".StandaloneService";
 
+        function updateActionFocus() {
+            for (var i = 0; i < actionButtons.length; i++) {
+                var btn = actionButtons[i].el;
+                if (!btn) continue;
+                if (i === focusedActionIndex) {
+                    btn.className = "splash-btn focused";
+                } else {
+                    btn.className = "splash-btn";
+                }
+            }
+        }
+
         function setUi(subtitle, detail, isError) {
             var bar = document.querySelector(".progress-container");
             var subEl = document.getElementById("splash-status");
             var detailEl = document.getElementById("splash-detail");
+            var actionsEl = document.getElementById("splash-actions");
             if (bar) bar.style.display = isError ? "none" : "block";
             if (subEl) {
                 subEl.style.color = isError ? "#FF6188" : "#939293";
@@ -129,17 +172,57 @@
                 detailEl.style.color = isError ? "#FCFCFA" : "#C1C0C0";
                 detailEl.textContent = detail || "";
             }
+            if (!isError && actionsEl) {
+                actionsEl.style.display = "none";
+                actionsEl.innerHTML = "";
+                actionButtons = [];
+                focusedActionIndex = 0;
+            }
         }
 
         function showDiagnostic(subtitle, detail, allowFallbackSlot) {
             launching = false;
             canRetry = true;
             canTryFallbackTarget = Boolean(allowFallbackSlot);
-            var hint = "Press OK / Enter to Retry  •  Press Back to Exit";
-            if (canTryFallbackTarget) {
-                hint += "\nPress Yellow to launch via alternate Cobalt slot (cobalt-yt)";
-            }
+            var hint = "Use D-Pad + OK to select  •  Back to Exit";
             setUi(subtitle, (detail ? detail + "\n\n" : "") + hint, true);
+
+            var actionsEl = document.getElementById("splash-actions");
+            if (!actionsEl) return;
+            actionsEl.innerHTML = "";
+            actionButtons = [];
+
+            var defs = [
+                { label: "Retry", onActivate: startServiceAndBoot }
+            ];
+            if (canTryFallbackTarget) {
+                defs.push({
+                    label: "Try Alternate Cobalt (cobalt-yt)",
+                    onActivate: function () {
+                        launchNativeCobalt(COBALT_FALLBACK_TARGET, reachedProxyHost);
+                    }
+                });
+            }
+            defs.push({
+                label: "Exit",
+                onActivate: function () {
+                    try {
+                        if (currentApp) currentApp.exit();
+                    } catch (_) {}
+                }
+            });
+
+            for (var i = 0; i < defs.length; i++) {
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "splash-btn";
+                btn.textContent = defs[i].label;
+                actionsEl.appendChild(btn);
+                actionButtons.push({ el: btn, onActivate: defs[i].onActivate });
+            }
+            focusedActionIndex = 0;
+            actionsEl.style.display = "flex";
+            updateActionFocus();
         }
 
         function xhrGetJson(url, timeoutMs, cb) {
@@ -350,6 +433,24 @@
         }
 
         document.addEventListener("keydown", function (e) {
+            if (actionButtons.length > 0) {
+                if (e.keyCode === 37 || e.keyCode === 38) {
+                    e.preventDefault();
+                    focusedActionIndex = (focusedActionIndex - 1 + actionButtons.length) % actionButtons.length;
+                    updateActionFocus();
+                    return;
+                } else if (e.keyCode === 39 || e.keyCode === 40) {
+                    e.preventDefault();
+                    focusedActionIndex = (focusedActionIndex + 1) % actionButtons.length;
+                    updateActionFocus();
+                    return;
+                } else if (e.keyCode === 13) {
+                    e.preventDefault();
+                    var entry = actionButtons[focusedActionIndex];
+                    if (entry && typeof entry.onActivate === "function") entry.onActivate();
+                    return;
+                }
+            }
             if (e.keyCode === 13 && canRetry) {
                 startServiceAndBoot();
             } else if (e.keyCode === 405 && canTryFallbackTarget) {
@@ -376,5 +477,6 @@
         <div class="progress-bar"></div>
     </div>
     <div id="splash-detail" class="brand-detail"></div>
+    <div id="splash-actions" class="splash-actions" style="display:none;"></div>
 </body>
 </html>

@@ -252,7 +252,7 @@
                 "resetHealthSub": "Clear recorded frame-drop penalties and format memory",
                 "perfHudMode": {
                     "title": "TizenTubeX Performance HUD",
-                    "subtitle": "Real-time codec, resolution, FPS, drops, bitrate, buffer, and proxy overlay (Yellow key)",
+                    "subtitle": "Real-time codec, resolution, FPS, drops, bitrate, buffer, and proxy overlay (Player Settings menu)",
                     "off": "Off",
                     "toast": "Start Toast Only",
                     "overlay": "Full NVIDIA-Style Live Overlay"

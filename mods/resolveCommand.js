@@ -185,9 +185,14 @@ export function patchResolveCommand() {
                         }
 
                         if (!hasPopupCustomAction(items, 'TOGGLE_PERFORMANCE_HUD')) {
+                            const hudMode = configRead('performanceHudMode') || 'toast';
+                            const hudModeLabel = t(`settings.options.xtremePlayback.perfHudMode.${hudMode}`);
                             items.splice(Math.min(3, items.length), 0,
                                 buttonItem(
-                                    { title: t('settings.options.xtremePlayback.perfHudMode.title') },
+                                    {
+                                        title: t('settings.options.xtremePlayback.perfHudMode.title'),
+                                        subtitle: hudModeLabel
+                                    },
                                     { icon: 'INFO' }, [
                                     {
                                         customAction: {
@@ -246,6 +251,25 @@ export function patchResolveCommand() {
                                     {
                                         signalAction: {
                                             signal: 'POPUP_BACK'
+                                        }
+                                    }
+                                ])
+                            );
+                        }
+
+                        if (!hasPopupCustomAction(items, 'TT_SETTINGS_SHOW')) {
+                            items.push(
+                                buttonItem(
+                                    { title: t('settings.ttSettings.title') },
+                                    { icon: 'SETTINGS' }, [
+                                    {
+                                        signalAction: {
+                                            signal: 'POPUP_BACK'
+                                        }
+                                    },
+                                    {
+                                        customAction: {
+                                            action: 'TT_SETTINGS_SHOW'
                                         }
                                     }
                                 ])
@@ -617,6 +641,7 @@ function openTvTextPrompt(title, initialValue, onSubmit) {
         '<div style="background:#221F22;border:2px solid #78DCE8;border-radius:14px;padding:28px 34px;min-width:540px;color:#FCFCFA;font-family:Roboto,Arial,sans-serif;">',
         '<div id="ttx-prompt-title" style="font-size:28px;font-weight:700;margin-bottom:14px;color:#FFD866;"></div>',
         '<input id="ttx-prompt-input" type="text" style="width:100%;box-sizing:border-box;padding:14px 16px;font-size:24px;background:#2D2A2E;color:#FCFCFA;border:2px solid #403E41;border-radius:8px;outline:none;" />',
+        '<div style="margin-top:8px;font-size:16px;color:#939293;">Press OK to type • Down for OK / Cancel • Back to close</div>',
         '<div style="margin-top:16px;display:flex;justify-content:flex-end;">',
         '<button id="ttx-prompt-cancel" style="padding:10px 22px;font-size:20px;border-radius:8px;border:2px solid #403E41;background:#2D2A2E;color:#FCFCFA;">Cancel</button>',
         '<button id="ttx-prompt-ok" style="padding:10px 24px;font-size:20px;margin-left:12px;border-radius:8px;border:2px solid transparent;background:#78DCE8;color:#221F22;font-weight:700;">OK</button>',
@@ -663,9 +688,20 @@ function openTvTextPrompt(title, initialValue, onSubmit) {
             e.preventDefault();
             setFocusOutline(okBtn);
         } else if (e.keyCode === 13) {
+            if (document.activeElement === cancelBtn) {
+                e.preventDefault();
+                close();
+            } else if (document.activeElement === okBtn) {
+                e.preventDefault();
+                submit();
+            }
+        } else if (e.keyCode === 65376) {
             e.preventDefault();
-            if (document.activeElement === cancelBtn) close();
-            else submit();
+            if (input.value.trim()) submit();
+            else setFocusOutline(okBtn);
+        } else if (e.keyCode === 65385) {
+            e.preventDefault();
+            close();
         } else if (e.keyCode === 10009 || e.keyCode === 27) {
             e.preventDefault();
             close();

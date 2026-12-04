@@ -111,6 +111,12 @@ function execute_once_dom_loaded() {
           evt.preventDefault();
           evt.stopPropagation();
           return;
+        } else if (evt.keyCode === 10009) {
+          evt.preventDefault();
+          evt.stopPropagation();
+          uiContainer.style.display = 'none';
+          uiContainer.blur();
+          return;
         } else if (evt.keyCode === 27 && focusedType !== 'text') {
           uiContainer.style.display = 'none';
           uiContainer.blur();

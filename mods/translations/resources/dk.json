@@ -243,7 +243,7 @@
                 "resetHealthSub": "Ryd registrerede frame-drop straffe og format-hukommelse",
                 "perfHudMode": {
                     "title": "TizenTubeX Performance HUD",
-                    "subtitle": "Realtids codec, opløsning, FPS, frame-drops, bitrate, buffer og proxy-overlay (Gul tast)",
+                    "subtitle": "Realtids codec, opløsning, FPS, frame-drops, bitrate, buffer og proxy-overlay (Afspillerindstillinger)",
                     "off": "Fra",
                     "toast": "Kun start-toast",
                     "overlay": "Fuld NVIDIA-stil live-overlay"

@@ -678,8 +678,9 @@ test('13. Idempotent settings/popup patching and strict TizenTubeX branding in b
   assert.equal(countAction('ENTER_MP'), 1, 'Mini Player must only be inserted once in playback popup');
   assert.equal(countAction('SHARE'), 1, 'Share must only be inserted once in playback popup');
   assert.equal(countAction('SCREEN_OFF'), 1, 'Screen Off must only be inserted once in playback popup');
+  assert.equal(countAction('TT_SETTINGS_SHOW'), 1, 'TizenTubeX Settings must only be inserted once in playback popup');
 
-  // Verify TizenTubeX branding across bundle
+  // Verify TizenTubeX branding and One Remote UI across bundle and launcher
   assert.equal(userScriptCode.includes('TizenTubeX-indstillinger'), true);
   assert.equal(userScriptCode.includes('TizenTubeX Settings'), true);
   assert.equal(userScriptCode.includes('TizenTube-indstillinger'), false);
@@ -688,6 +689,12 @@ test('13. Idempotent settings/popup patching and strict TizenTubeX branding in b
   assert.equal(userScriptCode.includes('Baseret på TizenTube'), false);
   assert.equal(userScriptCode.includes('Links til Sociale Medier'), false);
   assert.equal(userScriptCode.includes('__spatialNavigation__'), false, 'spatial-navigation-polyfill should be removed');
+  assert.equal(userScriptCode.includes('(Yellow key)'), false);
+  assert.equal(userScriptCode.includes('(Gul tast)'), false);
+
+  const launcherHtml = fs.readFileSync(path.join(process.cwd(), 'standalone/index.html'), 'utf8');
+  assert.equal(launcherHtml.includes('splash-actions'), true, 'Launcher diagnostics must render D-Pad focusable action buttons');
+  assert.equal(launcherHtml.includes('Press Yellow'), false, 'Launcher diagnostics must not instruct users to press Yellow key');
 });
 
 test('14. Hover auto-play previews disabled by default, Turbo Scroll Mode, and slim queue tiles', () => {
