@@ -349,7 +349,7 @@ function customAction(action, parameters) {
             checkForUpdates(true);
             break;
         case 'RUN_DIAGNOSTICS':
-            runDiagnosticsAndShowModal();
+            runDiagnosticsAndShowModal(Boolean(parameters?.update));
             break;
         case 'GO_TO_CHANNEL':
             requestNextAndNavigateChannel(parameters);

@@ -1,7 +1,7 @@
 import { buttonItem, showModal, overlayPanelItemListRenderer } from '../ui/ytUI.js';
 import { t } from 'i18next';
 
-export const DIAGNOSTICS_APP_VERSION = '1.0.4';
+export const DIAGNOSTICS_APP_VERSION = '1.0.5';
 const PROBE_TIMEOUT_MS = 3000;
 
 export function parseEngineVersion(userAgent) {
@@ -85,7 +85,7 @@ function formatProbeValue(probe) {
     return `${t('settings.options.diagnostics.statusFail')} (${probe.detail})`;
 }
 
-export async function runDiagnosticsAndShowModal() {
+export async function runDiagnosticsAndShowModal(update = false) {
     const caps = detectHardwareCapabilities();
     const nativeVersion = typeof window !== 'undefined' && window.h5vcc?.tizentube?.GetVersion
         ? window.h5vcc.tizentube.GetVersion()
@@ -165,7 +165,8 @@ export async function runDiagnosticsAndShowModal() {
             [
                 {
                     customAction: {
-                        action: 'RUN_DIAGNOSTICS'
+                        action: 'RUN_DIAGNOSTICS',
+                        parameters: { update: true }
                     }
                 }
             ]
@@ -179,6 +180,6 @@ export async function runDiagnosticsAndShowModal() {
         },
         overlayPanelItemListRenderer(rows, rows.length - 1),
         'tt-diagnostics-modal',
-        false
+        Boolean(update)
     );
 }

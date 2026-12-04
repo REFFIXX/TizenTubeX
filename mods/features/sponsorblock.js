@@ -377,6 +377,8 @@ class SponsorBlockHandler {
     if (typeof document === 'undefined') return;
 
     this.undoKeyHandler = (evt) => {
+      // Ignore synthetic keys (e.g. the Escape dispatched by the manual "Skip" action)
+      if (evt.isTrusted === false) return;
       if (!this.active || !shouldAcceptUndoKey(evt.keyCode, this.lastUndoState)) return;
       evt.preventDefault();
       evt.stopImmediatePropagation();
