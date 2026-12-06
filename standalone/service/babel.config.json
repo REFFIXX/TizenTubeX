@@ -10,6 +10,7 @@
         ]
     ],
     "ignore": [
+        "transpiled/",
         "node_modules/@babel/",
         "node_modules/adbhost/",
         "node_modules/has-symbols/",

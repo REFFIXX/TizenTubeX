@@ -3,12 +3,20 @@ import { configRead, configWrite } from '../config.js';
 import { buttonItem, overlayPanelItemListRenderer, showModal } from './ytUI.js';
 import { t } from 'i18next';
 
-function showSetting(settingType, parameters) {
+function extractGuideTitle(entry) {
+    const ft = entry?.formattedTitle;
+    if (!ft) return '';
+    if (ft.simpleText) return ft.simpleText;
+    if (Array.isArray(ft.runs)) return ft.runs.map(r => r?.text || '').join('');
+    return '';
+}
+
+function showSetting(settingType, parameters, selectedIndex = 0) {
     if (settingType === 'MOVE_GUIDE_BUTTON') {
         const order = configRead('sidebarContentsOrder');
 
-        const browseId = parameters.item.guideEntryRenderer.navigationEndpoint?.browseEndpoint?.browseId
-            || (parameters.item.guideEntryRenderer.navigationEndpoint?.searchEndpoint && 'search');
+        const browseId = parameters?.item?.guideEntryRenderer?.navigationEndpoint?.browseEndpoint?.browseId
+            || (parameters?.item?.guideEntryRenderer?.navigationEndpoint?.searchEndpoint && 'search');
         const index = order.findIndex(item => {
             if (typeof item === 'object' && item !== null) {
                 return item.browseId === browseId;
@@ -34,7 +42,7 @@ function showSetting(settingType, parameters) {
 
         return showSetting('', true);
     } else if (settingType === 'SHOW_GUIDE_BUTTONS') {
-        const title = parameters.item.guideEntryRenderer.formattedTitle.simpleText;
+        const title = extractGuideTitle(parameters?.item?.guideEntryRenderer);
 
         const buttons = [];
         buttons.push(
@@ -105,12 +113,16 @@ function showSetting(settingType, parameters) {
         const buttons = [];
 
         let idx = 0;
-        const guideItems = guide.items[0].guideSectionRenderer.originalItems
-            || guide.items[0].guideSectionRenderer.items;
+        const section = guide?.items?.[0]?.guideSectionRenderer;
+        const guideItems = section?.originalItems || section?.items || [];
         for (const item of guideItems) {
-            const title = item.guideEntryRenderer.formattedTitle.simpleText;
-            const icon = item.guideEntryRenderer.icon?.iconType;
-            const browseId = item.guideEntryRenderer.navigationEndpoint?.browseEndpoint ? item.guideEntryRenderer.navigationEndpoint.browseEndpoint.browseId : 'search';
+            if (!item?.guideEntryRenderer) continue;
+            const entry = item.guideEntryRenderer;
+            const browseId = entry.navigationEndpoint?.browseEndpoint?.browseId
+                || (entry.navigationEndpoint?.searchEndpoint ? 'search' : null);
+            if (!browseId) continue;
+            const title = extractGuideTitle(entry);
+            const icon = entry.icon?.iconType;
 
             buttons.push(
                 buttonItem(
@@ -164,15 +176,18 @@ function showSetting(settingType, parameters) {
             idx++;
         }
 
+        const safeIdx = Math.max(0, Math.min(Number(selectedIndex) || 0, Math.max(0, buttons.length - 1)));
         showModal(
             {
                 title: settingType === 'disabledSidebarContents' ? t('settings.options.uiSettings.options.disableSidebarContents.title') : t('settings.options.uiSettings.options.sortSidebarContents.title'),
                 subtitle: settingType === 'disabledSidebarContents' ? t('settings.options.uiSettings.options.disableSidebarContents.subtitle') : t('settings.options.uiSettings.options.sortSidebarContents.subtitle')
             },
-            overlayPanelItemListRenderer(buttons),
+            overlayPanelItemListRenderer(buttons, safeIdx),
             'tt-sidebar-settings',
             parameters === true
         );
+    }).catch(err => {
+        console.warn('TizenTubeX: failed to load sidebar settings:', err);
     });
 }
 

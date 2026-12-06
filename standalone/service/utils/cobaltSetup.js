@@ -1,4 +1,4 @@
-const { writeFileSync, readFileSync, existsSync, statSync, mkdirSync, readdirSync } = require('fs');
+const { writeFileSync, readFileSync, existsSync, statSync, mkdirSync, readdirSync, renameSync, unlinkSync } = require('fs');
 const { pki, md, asn1 } = require('node-forge');
 const { createHash } = require('crypto');
 const { join } = require('path');
@@ -29,9 +29,15 @@ function copyCobaltContent() {
     const pathToUse = existsSync(ogPath) ? ogPath : (existsSync(oldTizenPath) ? oldTizenPath : null);
     if (!pathToUse || !existsSync(pathToUse)) return false;
     try {
-        if (existsSync(newPath)) return true;
-        copyRecursiveSync(pathToUse, newPath);
-        return true;
+        if (existsSync(join(newPath, 'ssl/certs'))) return true;
+        const tmpPath = `${newPath}.tmp`;
+        copyRecursiveSync(pathToUse, tmpPath);
+        if (!existsSync(newPath)) {
+            renameSync(tmpPath, newPath);
+        } else {
+            copyRecursiveSync(tmpPath, newPath);
+        }
+        return existsSync(join(newPath, 'ssl/certs'));
     } catch (err) {
         return false;
     }
@@ -44,8 +50,10 @@ function createX509Certificate() {
         const maxSafeEpoch = Date.UTC(2037, 11, 31);
         if (existsSync(caCertPath) && existsSync(caKeyPath)) {
             const existing = pki.certificateFromPem(readFileSync(caCertPath, 'utf8'));
+            const existingKey = pki.privateKeyFromPem(readFileSync(caKeyPath, 'utf8'));
             if (
                 existing &&
+                existingKey &&
                 existing.validity &&
                 (nowMs < minValidEpoch || existing.validity.notBefore.getTime() >= minValidEpoch) &&
                 nowMs >= existing.validity.notBefore.getTime() &&
@@ -87,6 +95,14 @@ function createX509Certificate() {
 
         writeFileSync(caCertPath, caPemCert);
         writeFileSync(caKeyPath, caPemPrivateKey);
+        try {
+            const cacheDir = '/home/owner/share';
+            for (const entry of readdirSync(cacheDir)) {
+                if (entry.indexOf('tizentubex-host-') === 0 && entry.endsWith('.json')) {
+                    try { unlinkSync(join(cacheDir, entry)); } catch (_) { }
+                }
+            }
+        } catch (_) { }
         return caCert;
     } catch (err) {
         return false;
@@ -129,7 +145,7 @@ function copyCertToCertFolder(ca, maxSlots = 5) {
                 : set;
             return new Buffer(asn1.toDer(name).getBytes(), 'binary');
         };
-        const der = encodedName(commonName, true);
+        const der = new Buffer(asn1.toDer(pki.distinguishedNameToAsn1(ca.subject)).getBytes(), 'binary');
         const canonicalSubject = encodedName(
             commonName.replace(/\s+/g, ' ').trim().toLowerCase(),
             false

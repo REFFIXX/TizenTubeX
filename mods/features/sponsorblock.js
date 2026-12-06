@@ -68,6 +68,8 @@ class SponsorBlockHandler {
   attachVideoTimeout = null;
   nextSkipTimeout = null;
   sliderInterval = null;
+  buildOverlayTimeout = null;
+  overlayDuration = 0;
   scheduledTargetTime = null;
   undoTimer = null;
   lastUndoState = null;
@@ -137,6 +139,12 @@ class SponsorBlockHandler {
     };
     this.playPauseHandler = () => this.scheduleSkip();
     this.durationChangeHandler = () => {
+      if (this.video && this.video.duration && Math.abs(this.video.duration - (this.overlayDuration || 0)) > 0.5) {
+        if (this.segmentsoverlay) {
+          this.segmentsoverlay.remove();
+          this.segmentsoverlay = null;
+        }
+      }
       this.buildOverlay();
       this.positionOldUiOverlay();
     };
@@ -196,9 +204,15 @@ class SponsorBlockHandler {
       return;
     }
 
+    clearTimeout(this.buildOverlayTimeout);
+    this.buildOverlayTimeout = null;
     const videoDuration = this.video.duration;
     const slider = document.querySelector('div[idomkey="slider"]');
-    if (!slider) return setTimeout(() => this.buildOverlay(), 100);
+    if (!slider) {
+      this.buildOverlayTimeout = setTimeout(() => this.buildOverlay(), 100);
+      return;
+    }
+    this.overlayDuration = videoDuration;
 
     this.segmentsoverlay = document.createElement('div');
     this.segmentsoverlay.classList.add('ytLrProgressBarSlider', 'ytLrProgressBarSliderRectangularProgressBar');
@@ -303,15 +317,20 @@ class SponsorBlockHandler {
 
     const [segment] = nextSegments;
     const [start, end] = segment.segment;
-    const delayMs = Math.max(0, (start - currentTime) * 1000);
+    const rate = this.video.playbackRate > 0 ? this.video.playbackRate : 1;
+    const delayMs = Math.max(0, ((start - currentTime) / rate) * 1000);
     this.scheduledTargetTime = start;
 
     this.nextSkipTimeout = setTimeout(() => {
       this.nextSkipTimeout = null;
       this.scheduledTargetTime = null;
       if (!this.active || !this.video || this.video.paused) return;
+      if (this.video.currentTime < start - 0.15) {
+        this.scheduleSkip();
+        return;
+      }
 
-      const skipName = barTypes[segment.category]?.name || segment.category;
+      const skipName = t(`sponsorblock.segments.${segment.category}`) || barTypes[segment.category]?.name || segment.category;
       const wasSkippedBefore = this.skippedCategories.get(segment.UUID);
       if (wasSkippedBefore) {
         wasSkippedBefore.count++;
@@ -344,6 +363,7 @@ class SponsorBlockHandler {
       this.armUndoWindow(segment.UUID, start, skipName);
 
       if (this.video.duration - end < 1) {
+        this.undoneSegments.add(segment.UUID);
         this.video.currentTime = Math.max(0, end - 1);
       } else {
         this.video.currentTime = end;
@@ -414,6 +434,11 @@ class SponsorBlockHandler {
       this.attachVideoTimeout = null;
     }
 
+    if (this.buildOverlayTimeout) {
+      clearTimeout(this.buildOverlayTimeout);
+      this.buildOverlayTimeout = null;
+    }
+
     if (this.sliderInterval) {
       clearInterval(this.sliderInterval);
       this.sliderInterval = null;
@@ -465,8 +490,13 @@ window.addEventListener(
       return;
     }
 
-    const newURL = new URL(rawHash, location.href);
-    const videoID = newURL.search.replace('?v=', '').split('&')[0];
+    let videoID = null;
+    try {
+      const newURL = new URL(rawHash, location.href);
+      videoID = newURL.searchParams.get('v');
+    } catch (_) {
+      return;
+    }
     const needsReload =
       videoID &&
       (!window.sponsorblock || window.sponsorblock.videoID != videoID);

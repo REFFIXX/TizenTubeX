@@ -9,6 +9,7 @@ function normalizeLang(raw) {
   if (lower.startsWith('da')) return 'da';
   if (lower.startsWith('pt-br')) return 'pt-BR';
   if (lower.startsWith('pt-pt')) return 'pt-PT';
+  if (lower.startsWith('pt')) return 'pt-BR';
   if (lower.startsWith('es-419')) return 'es-419';
   if (lower.startsWith('fi')) return 'fi-FI';
   if (lower.startsWith('zh-tw') || lower.startsWith('zh-hant') || lower.startsWith('zh-hk')) return 'zh-TW';

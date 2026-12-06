@@ -77,6 +77,8 @@ let cachedUserScriptBody = '';
 function getLocalUserScript() {
     const candidates = [
         path.join(__dirname, 'userScript.js'),
+        path.join(__dirname, 'service/dist/userScript.js'),
+        path.join(process.cwd(), 'service/dist/userScript.js'),
         path.join(__dirname, '../dist/userScript.js'),
         path.join(__dirname, '../../../dist/userScript.js')
     ];
@@ -114,6 +116,12 @@ app.get(USERSCRIPT_ROUTE, (req, res) => {
     res.send(getLocalUserScript());
 });
 
+app.get('/__tizentubex__/ping', (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Cache-Control', 'no-store');
+    res.type('text/plain').send('ok');
+});
+
 app.get('/__tizentubex__/backup', (req, res) => {
     try {
         if (!fs.existsSync(BACKUP_FILE_PATH)) {
@@ -136,13 +144,20 @@ app.post('/__tizentubex__/backup', (req, res) => {
     });
     req.on('end', () => {
         if (size > 262144) return res.status(413).json({ error: 'too_large' });
+        let raw;
         try {
-            const raw = Buffer.concat(chunks).toString('utf8');
+            raw = Buffer.concat(chunks).toString('utf8');
             JSON.parse(raw);
-            fs.writeFileSync(BACKUP_FILE_PATH, raw, 'utf8');
+        } catch (_) {
+            return res.status(400).json({ error: 'invalid_json' });
+        }
+        try {
+            const tmpPath = `${BACKUP_FILE_PATH}.tmp`;
+            fs.writeFileSync(tmpPath, raw, 'utf8');
+            fs.renameSync(tmpPath, BACKUP_FILE_PATH);
             res.json({ ok: true });
         } catch (_) {
-            res.status(400).json({ error: 'invalid_json' });
+            res.status(500).json({ error: 'write_failed' });
         }
     });
 });
@@ -161,16 +176,35 @@ app.get(['/tizentubex/getState', '/tizentube/getState'], (req, res) => {
 
 app.get(['/tizentubex/debugger', '/tizentube/debugger'], (req, res) => {
     const args = req.originalUrl.split('?')[1] || '';
+    let triggered = false;
+    const startedAt = Date.now();
     const interval = setInterval(() => {
-        tizen.application.getAppsContext((appsContext) => {
-            const packageId = tizen.application.getAppInfo().packageId;
-            const runningApp = appsContext.find(a => a.appId === `${packageId}.TizenTubeX`);
-            if (!runningApp) {
-                injector.startDebugger(args);
+        if (triggered || Date.now() - startedAt > 10000) {
+            clearInterval(interval);
+            return;
+        }
+        try {
+            tizen.application.getAppsContext((appsContext) => {
+                if (triggered) return;
+                try {
+                    const packageId = tizen.application.getAppInfo().packageId;
+                    const runningApp = Array.isArray(appsContext)
+                        ? appsContext.find(a => a.appId === `${packageId}.TizenTubeX`)
+                        : null;
+                    if (!runningApp) {
+                        triggered = true;
+                        clearInterval(interval);
+                        injector.startDebugger(args);
+                    }
+                } catch (_) { }
+            }, () => {
                 clearInterval(interval);
-            }
-        });
+            });
+        } catch (_) {
+            clearInterval(interval);
+        }
     }, 50);
+    if (typeof interval.unref === 'function') interval.unref();
     res.json({ started: true });
 });
 
@@ -188,6 +222,18 @@ app.all('*', (req, res) => {
         targetUrl = `https://www.youtube.com${req.url}`;
     }
 
+    let parsedTargetHost = 'www.youtube.com';
+    try {
+        const parsedUrl = URL.parse(targetUrl);
+        if (parsedUrl && parsedUrl.hostname) {
+            parsedTargetHost = parsedUrl.hostname.toLowerCase();
+        }
+    } catch (_) { }
+
+    const isGoogleOrYtHost = !isCorsBypass ||
+        parsedTargetHost === 'youtube.com' || parsedTargetHost.endsWith('.youtube.com') ||
+        parsedTargetHost === 'google.com' || parsedTargetHost.endsWith('.google.com');
+
     const headers = {};
     for (const key in req.headers) {
         if (Object.prototype.hasOwnProperty.call(req.headers, key)) {
@@ -195,7 +241,10 @@ app.all('*', (req, res) => {
             if (lowerKey === 'if-none-match' || lowerKey === 'if-modified-since') {
                 continue;
             }
-            if (key === 'cookie') {
+            if (lowerKey === 'cookie') {
+                if (!isGoogleOrYtHost) {
+                    continue;
+                }
                 headers[key] = req.headers[key]
                     .replace(/__LocalSecure-/g, '__Secure-')
                     .replace(/__LocalHost-/g, '__Host-');
@@ -311,7 +360,6 @@ app.all('*', (req, res) => {
                     text = text.replace(/:document\.location\.toString\(\)/g, `:document.location.toString().replace("http://localhost:${PORT}", "https://www.youtube.com")`);
                     text = text.replace(/euri:[^,]+,/g, `euri:document.location.toString().replace("http://localhost:${PORT}", "https://www.youtube.com"),`);
                     text = text.replace(/https:\/\/s\.youtube\.com/g, `${proxyPrefix}https://s.youtube.com`);
-                    text = text.replace(/redirector.googlevideo.com/g, `${proxyPrefix}https://redirector.googlevideo.com`);
                     text = text.replace(/this.scheme="https"/, 'this.scheme="http"');
                     text = text.replace(/https\:\/\/jnn-pa.googleapis.com/g, `${proxyPrefix}https://jnn-pa.googleapis.com`);
                     text = text.replace(/https:\/\/yt3\.googleusercontent\.com/g, `${proxyPrefix}https://yt3.googleusercontent.com`);
@@ -325,6 +373,13 @@ app.all('*', (req, res) => {
                 });
             } else {
                 if (response.body) {
+                    response.body.on('error', () => {
+                        if (!res.headersSent) {
+                            res.status(502).end();
+                        } else {
+                            res.end();
+                        }
+                    });
                     response.body.pipe(res);
                 } else {
                     res.end();
@@ -350,7 +405,15 @@ const serviceHealth = {
     nodeVersion: process.version
 };
 
-app.listen(PORT, '127.0.0.1');
+const httpServer = app.listen(PORT, '127.0.0.1');
+if (httpServer && typeof httpServer.on === 'function') {
+    httpServer.on('error', (err) => {
+        if (err && err.code === 'EADDRINUSE') {
+            return;
+        }
+        serviceHealth.error = err && err.message ? err.message : String(err);
+    });
+}
 
 try {
     if (cobaltSetup()) {
@@ -372,6 +435,9 @@ try {
                 }
             });
             proxyServer.on('error', (err) => {
+                if (err && err.code === 'EADDRINUSE') {
+                    return;
+                }
                 if (proxyServer.lastError || (err && err.code !== 'EADDRNOTAVAIL')) {
                     serviceHealth.error = proxyServer.lastError || (err && err.message) || String(err);
                 }
@@ -380,11 +446,19 @@ try {
     } else {
         // Start the DIAL server for non-Cobalt Tizen devices
         global.isTizenTube = true;
-        const bundledDialPath = path.join(__dirname, 'dial-service.js');
-        if (fs.existsSync(bundledDialPath)) {
-            require(bundledDialPath);
-        } else {
-            require(path.join(__dirname, '../../../dist/service.js'));
+        try {
+            const nodeRequire = typeof __non_webpack_require__ === 'function' ? __non_webpack_require__ : require;
+            const bundledDialPath = path.join(__dirname, 'dial-service.js');
+            if (fs.existsSync(bundledDialPath)) {
+                nodeRequire(bundledDialPath);
+            } else {
+                const distDialPath = path.join(__dirname, '../../../dist/service.js');
+                if (fs.existsSync(distDialPath)) {
+                    nodeRequire(distDialPath);
+                }
+            }
+        } catch (dialErr) {
+            console.warn('TizenTubeX DIAL startup failed:', dialErr && dialErr.message ? dialErr.message : dialErr);
         }
     }
 } catch (err) {

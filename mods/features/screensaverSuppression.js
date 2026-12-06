@@ -1,5 +1,5 @@
 // Suppress Samsung Tizen built-in screensaver during active video playback (#630)
-import { configRead } from '../config.js';
+import { configRead, configChangeEmitter } from '../config.js';
 import { onPlayer } from '../utils/Player.js';
 
 export function createScreensaverController(getWebApis, isEnabledFn) {
@@ -20,11 +20,12 @@ export function createScreensaverController(getWebApis, isEnabledFn) {
             appcommon.setScreenSaver(
                 shouldDisable ? states.SCREEN_SAVER_OFF : states.SCREEN_SAVER_ON,
                 () => { lastDisabled = shouldDisable; },
-                () => {}
+                () => { lastDisabled = null; }
             );
             lastDisabled = shouldDisable;
             return true;
         } catch (_) {
+            lastDisabled = null;
             return false;
         }
     }
@@ -53,6 +54,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
             const state = player.getPlayerStateObject?.();
             controller.onPlaybackState(Boolean(state?.isPlaying));
         });
+    });
+
+    configChangeEmitter.addEventListener('configChange', (e) => {
+        if (e.detail?.key === 'enableScreensaverSuppression' && !e.detail?.value) {
+            controller.restore();
+        }
     });
 
     window.addEventListener('hashchange', () => {

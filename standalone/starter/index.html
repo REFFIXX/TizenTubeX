@@ -71,7 +71,10 @@
 "use strict";
 
 var TARGET_APP_ID = "ttx2K8m4R9.TizenTubeX";
-var PKG_ID = tizen.application.getCurrentApplication().appInfo.packageId;
+var PKG_ID = "ttx9K4m2P8";
+try {
+  PKG_ID = tizen.application.getCurrentApplication().appInfo.packageId || PKG_ID;
+} catch (_) {}
 var SERVICE_ID = PKG_ID + ".StarterService";
 var PING_URLS = [
   "http://127.0.0.2:8211/__tizentubex__/ping",
@@ -132,17 +135,32 @@ function launchViaAppControl(done) {
 
 function waitForProxy(startedAt, attempt, onReady) {
   var pingUrl = PING_URLS[attempt % PING_URLS.length];
-  fetch(pingUrl, { cache: "no-store" })
-    .then(function (r) {
-      if (r.ok) return onReady();
-      throw new Error("HTTP " + r.status);
-    })
-    .catch(function () {
-      if (Date.now() - startedAt > MAX_WAIT_MS) {
-        return showBlockedDiagnostic("Proxy service did not respond on :8211.");
-      }
-      setTimeout(function () { waitForProxy(startedAt, attempt + 1, onReady); }, 250);
-    });
+  var xhr = new XMLHttpRequest();
+  var settled = false;
+  function fail() {
+    if (settled) return;
+    settled = true;
+    if (Date.now() - startedAt > MAX_WAIT_MS) {
+      return showBlockedDiagnostic("Proxy service did not respond on :8211.");
+    }
+    setTimeout(function () { waitForProxy(startedAt, attempt + 1, onReady); }, 250);
+  }
+  xhr.open("GET", pingUrl, true);
+  xhr.timeout = 1500;
+  xhr.onload = function () {
+    if (settled) return;
+    if (xhr.status >= 200 && xhr.status < 300) {
+      settled = true;
+      return onReady();
+    }
+    fail();
+  };
+  xhr.onerror = xhr.ontimeout = fail;
+  try {
+    xhr.send();
+  } catch (_) {
+    fail();
+  }
 }
 
 function launchTizenTubeX() {

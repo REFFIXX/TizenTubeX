@@ -30,7 +30,13 @@ function pollForPlayer() {
     }
 
     player = playerElement;
-    for (const waiter of playerWaiters.splice(0)) waiter(player);
+    for (const waiter of playerWaiters.splice(0)) {
+        try {
+            waiter(player);
+        } catch (err) {
+            console.warn('TizenTubeX: onPlayer waiter failed:', err);
+        }
+    }
 }
 
 pollForPlayer();
@@ -41,9 +47,13 @@ pollForPlayer();
  * @param {Function} callback
  * */
 export function onPlayer(callback) {
-    if (player) {
+    if (player && player.isConnected) {
         callback(player);
         return;
+    }
+    if (player && !player.isConnected) {
+        player = null;
+        pollForPlayer();
     }
     playerWaiters.push(callback);
 }

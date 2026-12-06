@@ -1,5 +1,5 @@
 import css from './ui.css';
-import { configRead, configWrite } from '../config.js';
+import { configRead, configWrite, configChangeEmitter } from '../config.js';
 import updateStyle from './theme.js';
 import { showToast } from './ytUI.js';
 import modernUI from './settings.js';
@@ -101,14 +101,27 @@ function execute_once_dom_loaded() {
         const focusedType = focusedElement?.type;
 
         if (evt.keyCode in ARROW_KEY_CODE) {
+          evt.preventDefault();
+          evt.stopPropagation();
           moveThemePanelFocus(ARROW_KEY_CODE[evt.keyCode]);
-        } else if (evt.keyCode === 13 || evt.keyCode === 32) {
+        } else if (evt.keyCode === 13) {
           if (focusedElement && focusedType === 'checkbox') {
             focusedElement.checked = !focusedElement.checked;
             focusedElement.dispatchEvent(new Event('change'));
+            evt.preventDefault();
+            evt.stopPropagation();
+          } else if (focusedElement && focusedType === 'text') {
+            focusedElement.dispatchEvent(new Event('change'));
+            evt.stopPropagation();
           }
-          evt.preventDefault();
-          evt.stopPropagation();
+          return;
+        } else if (evt.keyCode === 32) {
+          if (focusedElement && focusedType === 'checkbox') {
+            focusedElement.checked = !focusedElement.checked;
+            focusedElement.dispatchEvent(new Event('change'));
+            evt.preventDefault();
+            evt.stopPropagation();
+          }
           return;
         } else if (evt.keyCode === 10009) {
           evt.preventDefault();
@@ -117,14 +130,16 @@ function execute_once_dom_loaded() {
           uiContainer.blur();
           return;
         } else if (evt.keyCode === 27 && focusedType !== 'text') {
+          evt.preventDefault();
+          evt.stopPropagation();
           uiContainer.style.display = 'none';
           uiContainer.blur();
+          return;
         } else if (focusedElement && focusedType === 'text' && evt.keyCode === 27) {
+          evt.preventDefault();
+          evt.stopPropagation();
           focusedElement.value = focusedElement.value.slice(0, -1);
-        }
-
-        if ((evt.key === 'Enter' || evt.Uc?.key === 'Enter') && focusedElement && focusedType === 'text') {
-          focusedElement.dispatchEvent(new Event('change'));
+          return;
         }
       }
     },
@@ -155,6 +170,18 @@ function execute_once_dom_loaded() {
 
   let lastDimResetAt = 0;
   let isScreenDimmed = false;
+
+  configChangeEmitter.addEventListener('configChange', (e) => {
+    if (e.detail?.key === 'enableScreenDimming' && !e.detail?.value) {
+      if (keyTimeout) {
+        clearTimeout(keyTimeout);
+        keyTimeout = null;
+      }
+      isScreenDimmed = false;
+      const container = document.getElementById('container');
+      if (container) container.style.setProperty('opacity', '1', 'important');
+    }
+  });
 
   var eventHandler = (evt) => {
     if (evt.keyCode in keys) {
@@ -197,6 +224,7 @@ function execute_once_dom_loaded() {
             clearTimeout(keyTimeout);
           }
           keyTimeout = setTimeout(() => {
+            if (!configRead('enableScreenDimming')) return;
             const videoPlayer = document.querySelector('.html5-video-player');
             const playerStateObject = videoPlayer?.getPlayerStateObject?.();
             if (playerStateObject?.isPlaying) return;
@@ -243,7 +271,15 @@ function execute_once_dom_loaded() {
 
   if (configRead('reloadHomeOnStartup')) {
     if (configRead('launchToOnStartup')) {
-      resolveCommand(JSON.parse(configRead('launchToOnStartup')));
+      try {
+        resolveCommand(JSON.parse(configRead('launchToOnStartup')));
+      } catch (_) {
+        resolveCommand({
+          signalAction: {
+            signal: 'SOFT_RELOAD_PAGE'
+          }
+        });
+      }
     } else {
       resolveCommand({
         signalAction: {

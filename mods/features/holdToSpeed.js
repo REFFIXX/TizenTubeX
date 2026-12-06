@@ -12,11 +12,19 @@ let selectPressTarget = null;
 let isReplayingSelectPress = false;
 
 function getPlayingVideo() {
+    if (typeof location !== 'undefined' && (!location.hash.includes('/watch') || location.hash.startsWith('#/shorts'))) {
+        return null;
+    }
+    if (window.isPipPlaying) return null;
     const video = document.querySelector('video');
     if (!video || video.paused || video.ended) return null;
     const watchDefault = document.querySelector('ytlr-watch-default');
     if (watchDefault && watchDefault.getAttribute('hybridnavfocusable') !== 'true') return null;
     if (document.querySelector('ytlr-overlay-section-renderer')) return null;
+    const focused = document.querySelector('.zylon-focus');
+    if (focused && focused.closest('ytlr-button-renderer, ytlr-toggle-button-renderer, ytlr-tile-renderer, ytlr-compact-link-renderer, ytlr-pivot-bar-item-renderer')) {
+        return null;
+    }
     return video;
 }
 
@@ -59,12 +67,18 @@ function restorePlaybackRate() {
         holdTimer = null;
     }
 
-    if (heldVideo && previousPlaybackRate !== null) {
-        heldVideo.playbackRate = previousPlaybackRate;
+    if (heldVideo) {
+        if (typeof heldVideo.removeEventListener === 'function') {
+            heldVideo.removeEventListener('ended', restorePlaybackRate);
+        }
+        if (previousPlaybackRate !== null) {
+            heldVideo.playbackRate = previousPlaybackRate;
+        }
     }
 
     heldVideo = null;
     previousPlaybackRate = null;
+    selectPressTarget = null;
     hideSpeedToast();
 }
 
@@ -75,6 +89,8 @@ function replaySelectPress(target) {
         for (const type of ['keydown', 'keyup']) {
             const ev = document.createEvent('Event');
             ev.initEvent(type, true, true);
+            ev.key = 'Enter';
+            ev.code = 'Enter';
             ev.keyCode = SELECT_KEY_CODE;
             ev.which = SELECT_KEY_CODE;
             target.dispatchEvent(ev);
@@ -108,10 +124,14 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         holdTimer = setTimeout(() => {
             holdTimer = null;
             const activeVideo = getPlayingVideo();
-            if (!activeVideo) return;
+            if (!activeVideo) {
+                selectPressTarget = null;
+                return;
+            }
             heldVideo = activeVideo;
             previousPlaybackRate = activeVideo.playbackRate;
             activeVideo.playbackRate = holdRate;
+            activeVideo.addEventListener('ended', restorePlaybackRate);
             showSpeedToast(holdRate);
         }, HOLD_DELAY_MS);
     }, true);

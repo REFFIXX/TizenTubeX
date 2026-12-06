@@ -28,7 +28,12 @@ export function selectBestQuality(availableQualities, preference) {
         return null;
     }
 
-    const parsed = availableQualities.map(parseQualityEntry);
+    const playable = availableQualities.filter(e => e && e.isPlayable !== false);
+    const parsed = playable.map(parseQualityEntry).filter(item => item.height > 0);
+    if (parsed.length === 0) {
+        return null;
+    }
+
     parsed.sort((a, b) => {
         if (b.height !== a.height) return b.height - a.height;
         if (b.isHDR !== a.isHDR) return (b.isHDR ? 1 : 0) - (a.isHDR ? 1 : 0);
@@ -44,12 +49,12 @@ export function selectBestQuality(availableQualities, preference) {
         return parsed[0].entry.quality;
     }
 
-    const atOrBelow = parsed.find(item => item.height > 0 && item.height <= targetHeight);
+    const atOrBelow = parsed.find(item => item.height <= targetHeight);
     if (atOrBelow) {
         return atOrBelow.entry.quality;
     }
 
-    return parsed[0].entry.quality;
+    return parsed[parsed.length - 1].entry.quality;
 }
 
 class PreferredQualityHandler {
@@ -105,11 +110,22 @@ class PreferredQualityHandler {
     #applyQuality() {
         clearTimeout(this.#retryTimeout);
         const preferredQuality = configRead(CONFIG_KEYS.QUALITY);
-        if (!preferredQuality || preferredQuality === 'auto' || !this.#player) return;
+        if (!preferredQuality || !this.#player) return;
+        if (preferredQuality === 'auto') {
+            try {
+                this.#player.setPlaybackQualityRange?.('tiny', 'highres');
+                this.#player.setPlaybackQuality?.('default');
+                this.#hasAppliedQuality = true;
+            } catch (_) { }
+            return;
+        }
 
         try {
             const availableQualities = this.#player.getAvailableQualityData?.();
-            if (!Array.isArray(availableQualities) || availableQualities.length === 0) {
+            const quality = Array.isArray(availableQualities) && availableQualities.length > 0
+                ? selectBestQuality(availableQualities, preferredQuality)
+                : null;
+            if (!quality) {
                 if (this.#retryCount < MAX_APPLY_RETRIES) {
                     this.#retryCount++;
                     this.#retryTimeout = setTimeout(() => this.#applyQuality(), APPLY_RETRY_MS);
@@ -117,12 +133,9 @@ class PreferredQualityHandler {
                 return;
             }
 
-            const quality = selectBestQuality(availableQualities, preferredQuality);
-            if (quality) {
-                this.#player.setPlaybackQualityRange?.(quality, quality);
-                this.#player.setPlaybackQuality?.(quality);
-                this.#hasAppliedQuality = true;
-            }
+            this.#player.setPlaybackQualityRange?.(quality, quality);
+            this.#player.setPlaybackQuality?.(quality);
+            this.#hasAppliedQuality = true;
         } catch (e) {
             console.warn('[PreferredQuality] Failed to apply quality:', e);
         }

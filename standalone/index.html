@@ -217,6 +217,7 @@
                 btn.type = "button";
                 btn.className = "splash-btn";
                 btn.textContent = defs[i].label;
+                btn.onclick = defs[i].onActivate;
                 actionsEl.appendChild(btn);
                 actionButtons.push({ el: btn, onActivate: defs[i].onActivate });
             }
@@ -344,8 +345,9 @@
             var args = getRequestedArgs();
             xhrGetJson("http://localhost:8210/tizentubex/getState", 2000, function (err, res) {
                 if (!err && res && res.canConnectToDaemon && !res.isConnecting) {
-                    xhrGetJson("http://localhost:8210/tizentubex/debugger" + (args ? ("?" + args) : ""), 2000, function () {});
-                    try { if (currentApp) currentApp.exit(); } catch (_) {}
+                    xhrGetJson("http://localhost:8210/tizentubex/debugger" + (args ? ("?" + args) : ""), 2000, function () {
+                        try { if (currentApp) currentApp.exit(); } catch (_) {}
+                    });
                 } else if (!err && res && !res.canConnectToDaemon) {
                     location.href = "http://localhost:8210/tv?additionalDataUrl=http%3A%2F%2Flocalhost%3A8195%2Fdial%2Fapps%2FYouTube" + (args ? ("&" + args) : "");
                 } else {
@@ -406,30 +408,52 @@
                 pollServiceHealth(startedAt);
             }
 
-            try {
-                if (typeof require === "function") {
-                    var wrt = require("wrt:service");
-                    if (wrt && typeof wrt.Service === "function") {
-                        activeWrtService = new wrt.Service(serviceId);
-                        activeWrtService.start(beginHealthPoll, beginHealthPoll);
+            function launchViaAppControl() {
+                try {
+                    tizen.application.launchAppControl(
+                        new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/service"),
+                        serviceId,
+                        beginHealthPoll,
+                        function () {
+                            // Already-running service can reject redundant launchAppControl; health poll decides.
+                            beginHealthPoll();
+                        }
+                    );
+                } catch (e) {
+                    beginHealthPoll();
+                }
+            }
+
+            function bootService() {
+                try {
+                    if (typeof require === "function") {
+                        var wrt = require("wrt:service");
+                        if (wrt && typeof wrt.Service === "function") {
+                            activeWrtService = new wrt.Service(serviceId);
+                            activeWrtService.start(beginHealthPoll, launchViaAppControl);
+                            return;
+                        }
+                    }
+                } catch (_) {}
+                launchViaAppControl();
+            }
+
+            // If StarterService already owns :8211, launch Cobalt directly instead of spawning a colliding StandaloneService
+            xhrGetJson("http://127.0.0.2:8211/__tizentubex__/ping", 600, function (err) {
+                if (!err) {
+                    reachedProxyHost = "127.0.0.2";
+                    launchNativeCobalt(COBALT_PRIMARY_TARGET, reachedProxyHost);
+                    return;
+                }
+                xhrGetJson("http://127.0.0.1:8211/__tizentubex__/ping", 600, function (errLocal) {
+                    if (!errLocal) {
+                        reachedProxyHost = "127.0.0.1";
+                        launchNativeCobalt(COBALT_PRIMARY_TARGET, reachedProxyHost);
                         return;
                     }
-                }
-            } catch (_) {}
-
-            try {
-                tizen.application.launchAppControl(
-                    new tizen.ApplicationControl("http://tizen.org/appcontrol/operation/service"),
-                    serviceId,
-                    beginHealthPoll,
-                    function () {
-                        // Already-running service can reject redundant launchAppControl; health poll decides.
-                        beginHealthPoll();
-                    }
-                );
-            } catch (e) {
-                beginHealthPoll();
-            }
+                    bootService();
+                });
+            });
         }
 
         document.addEventListener("keydown", function (e) {

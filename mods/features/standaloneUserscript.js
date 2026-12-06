@@ -52,7 +52,6 @@ export default function () {
                     };
 
                     if (input.body && !input.bodyUsed) {
-                        const requestClone = input.clone();
                         return input.clone().arrayBuffer().then(function (buffer) {
                             modifiedOptions.body = buffer;
 
@@ -64,6 +63,7 @@ export default function () {
                 }
 
                 input = new Request(targetUrl, input);
+                return originalFetch.call(this, input, init);
             }
 
             return originalFetch.apply(this, [targetUrl, init]);

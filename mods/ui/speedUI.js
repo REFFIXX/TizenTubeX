@@ -7,16 +7,15 @@ let lastVideoId = null;
 
 onPlayer((player) => {
     player.addEventListener('onStateChange', () => {
-        if (!configRead('resetSpeedPerVideo')) return;
         const videoId = player.getVideoData?.()?.video_id;
-        if (videoId && videoId !== lastVideoId) {
-            lastVideoId = videoId;
-            if (configRead('videoSpeed') !== 1) {
-                configWrite('videoSpeed', 1);
-            }
-            const video = document.querySelector('video');
-            if (video) video.playbackRate = 1;
+        if (!videoId || videoId === lastVideoId) return;
+        lastVideoId = videoId;
+        if (!configRead('resetSpeedPerVideo')) return;
+        if (configRead('videoSpeed') !== 1) {
+            configWrite('videoSpeed', 1);
         }
+        const video = document.querySelector('video');
+        if (video) video.playbackRate = 1;
     });
 });
 
@@ -58,7 +57,7 @@ function speedSettings() {
     const maxSpeed = 5;
     const increment = configRead('speedSettingsIncrement') || 0.25;
     const buttons = [];
-    for (let speed = increment; speed <= maxSpeed; speed += increment) {
+    for (let speed = increment; speed <= maxSpeed + 1e-9; speed += increment) {
         const fixedSpeed = Math.round(speed * 100) / 100;
         buttons.push(
             buttonItem(
@@ -127,6 +126,9 @@ function speedSettings() {
             ]
         )
     );
+    if (Number(currentSpeed) === 1.0001) {
+        selectedIndex = buttons.length - 1;
+    }
 
     showModal(t('player.playbackSpeed.title'), overlayPanelItemListRenderer(buttons, selectedIndex), 'tt-speed');
 }

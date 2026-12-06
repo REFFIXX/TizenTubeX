@@ -1,15 +1,20 @@
 import { configChangeEmitter, configRead } from '../config.js';
 
 configChangeEmitter.addEventListener('configChange', (event) => {
-    const { key, value } = event.detail;
-    if (key === 'enableWhoIsWatchingMenu') {
-        disableWhosWatching(value);
+    const { key } = event.detail;
+    if (key === 'enableWhoIsWatchingMenu' || key === 'permanentlyEnableWhoIsWatchingMenu') {
+        disableWhosWatching(configRead('enableWhoIsWatchingMenu'));
     }
 });
 
-let interval;
+let interval = null;
 
 function disableWhosWatching(value) {
+    if (interval) {
+        clearInterval(interval);
+        interval = null;
+    }
+
     const rawRecurring = localStorage['yt.leanback.default::recurring_actions'];
     if (!rawRecurring) return;
 
@@ -41,21 +46,32 @@ function disableWhosWatching(value) {
         if (lastFired && date.getTime() - lastFired > 0 && date.getTime() - lastFired < 2 * 60 * 60 * 1000 && !shouldPermanentlyEnable) {
             return;
         }
-        function setActions() {
-            actionsMap["startup-screen-account-selector-with-guest"] &&
-                (actionsMap["startup-screen-account-selector-with-guest"].lastFired = date.getTime());
-            actionsMap.whos_watching_fullscreen_zero_accounts &&
-                (actionsMap.whos_watching_fullscreen_zero_accounts.lastFired = date.getTime());
-            actionsMap["startup-screen-signed-out-welcome-back"] &&
-                (actionsMap["startup-screen-signed-out-welcome-back"].lastFired = date.getTime());
-            localStorage['yt.leanback.default::recurring_actions'] = JSON.stringify(LeanbackRecurringActions);
+        function setActions(offsetDays = 0) {
+            let parsed;
+            try {
+                parsed = JSON.parse(localStorage['yt.leanback.default::recurring_actions'] || '{}');
+            } catch (_) {
+                return;
+            }
+            const map = parsed?.data?.data;
+            if (!map) return;
+            const d = new Date();
+            if (offsetDays) d.setDate(d.getDate() + offsetDays);
+            const ts = d.getTime();
+            map["startup-screen-account-selector-with-guest"] &&
+                (map["startup-screen-account-selector-with-guest"].lastFired = ts);
+            map.whos_watching_fullscreen_zero_accounts &&
+                (map.whos_watching_fullscreen_zero_accounts.lastFired = ts);
+            map["startup-screen-signed-out-welcome-back"] &&
+                (map["startup-screen-signed-out-welcome-back"].lastFired = ts);
+            localStorage['yt.leanback.default::recurring_actions'] = JSON.stringify(parsed);
         }
-        setActions();
+        setActions(0);
         if (shouldPermanentlyEnable) {
-            date.setDate(date.getDate() - 7);
-            setActions();
-            interval = setInterval(setActions, 60 * 1000);
-        } else if (interval) clearInterval(interval);
+            setActions(-7);
+            interval = setInterval(() => setActions(-7), 60 * 1000);
+            if (typeof interval.unref === 'function') interval.unref();
+        }
     }
 }
 

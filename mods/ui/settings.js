@@ -853,7 +853,7 @@ export default function modernUI(update, parameters) {
                 }
             }
         },
-        window.h5vcc && window.h5vcc.tizentube ?
+        window.h5vcc && window.h5vcc.tizentube && typeof window.h5vcc.tizentube.GetVersion === 'function' ?
             {
                 name: t('settings.options.updater.title'),
                 icon: 'SYSTEM_UPDATE',
@@ -862,7 +862,7 @@ export default function modernUI(update, parameters) {
                     title: t('settings.options.updater.title'),
                     subtitle: t('settings.options.updater.menuSubtitle')
                 },
-                subtitle:  t('settings.options.updater.versionSubtitle', { version: window.h5vcc.tizentube.GetVersion() }),
+                subtitle: t('settings.options.updater.versionSubtitle', { version: window.h5vcc.tizentube.GetVersion() }),
                 options: [
                     buttonItem(
                         { title: t('settings.options.updater.options.checkForUpdates') },

@@ -1,7 +1,7 @@
 {
-    "__contributors": [
-        "loui771w"
-    ],
+    "__contributors": {
+        "0": "loui771w"
+    },
     "settings": {
         "options": {
             "adBlock": "Reklameblokering",
@@ -53,7 +53,12 @@
                     "videoPreviews": "Aktivér Videoforhåndsvisninger",
                     "ttWelcomeMsg": "Vis TizenTubeX-velkomstbesked",
                     "guestSignInReminder": "Vis Gæstelogin-påmindelse",
-                    "reloadHomeOnStartup": "Genindlæs Hjem ved Opstart"
+                    "reloadHomeOnStartup": "Genindlæs Hjem ved Opstart",
+                    "blockPremiumUpsells": "Blokér YouTube Premium-reklamer og popups",
+                    "screensaverSuppression": "Hold TV-skærm vågen under afspilning",
+                    "resumeFix": "Genoptag altid fra sidst sete position",
+                    "hideSubscriptionsMostRelevant": "Skjul 'Mest relevante'-række i Abonnementer",
+                    "hideMembersOnlyVideos": "Skjul videoer kun for medlemmer"
                 }
             },
             "subtitles": {
@@ -99,7 +104,28 @@
                     },
                     "codecAny": "Any",
                     "qualityAuto": "Auto",
-                    "hideRelatedVideosPlayer": "Skjul relaterede videoer"
+                    "hideRelatedVideosPlayer": "Skjul relaterede videoer",
+                    "videoQualityPriority": {
+                        "title": "Prioritet: Opløsning vs. Codec",
+                        "subtitle": "Vælg om højeste opløsning (4K) eller foretrukket codec vinder",
+                        "resolution": "Foretræk højeste opløsning (Behold 4K)",
+                        "codec": "Foretræk valgt codec"
+                    },
+                    "enableHdr": "Tillad HDR (slå fra hvis HDR ser for mørk ud)",
+                    "preferSurroundAudio": "Foretræk Surround Sound (5.1 AC-3/EC-3)",
+                    "resetSpeedPerVideo": "Nulstil afspilningshastighed til 1x for hver video",
+                    "holdToSpeed": {
+                        "title": "Hold OK for hurtig afspilning",
+                        "subtitle": "Midlertidig hastighed mens du holder OK-knappen nede",
+                        "off": "Fra"
+                    },
+                    "seekInterval": {
+                        "title": "Spolingsinterval",
+                        "subtitle": "Sekunder der spoles med Venstre/Højre på tidslinjen"
+                    },
+                    "qualityBest": "Bedst tilgængelig",
+                    "playbackInfoHud": "Vis Afspilningsinfo-HUD",
+                    "returnYouTubeDislike": "Vis Return YouTube Dislike-tæller"
                 }
             },
             "uiSettings": {
@@ -185,7 +211,9 @@
                         },
                         "addToSidebar": "Tilføj kanal til sidebar",
                         "removeFromSidebar": "Fjern kanal fra sidebar"
-                    }
+                    },
+                    "monokaiTheme": "Monokai Pro Dark-tema",
+                    "enableSidebarRefreshButton": "Vis Opdatér-knap i sidebaren"
                 }
             },
             "updater": {
@@ -242,6 +270,22 @@
                 "seconds": "{{count}} sekunder",
                 "minute": "{{count}} minut",
                 "minutes": "{{count}} minutter"
+            },
+            "backup": {
+                "title": "Backup og nulstilling",
+                "subtitle": "Gem eller gendan TizenTubeX-indstillinger på TV-lager",
+                "save": {
+                    "title": "Gem indstillingsbackup",
+                    "subtitle": "Gem nuværende TizenTubeX-indstillinger til /home/owner/share"
+                },
+                "restore": {
+                    "title": "Gendan indstillingsbackup",
+                    "subtitle": "Indlæs gemte indstillinger og genindlæs"
+                },
+                "reset": {
+                    "title": "Nulstil alle indstillinger",
+                    "subtitle": "Gendan standardindstillinger og genindlæs"
+                }
             }
         },
         "ttSettings": {
@@ -314,7 +358,12 @@
             "title": "Sidebar Contents Updated",
             "subtitle": "The sidebar contents have been updated."
         },
-        "feedbackSent": "Feedback sent."
+        "feedbackSent": "Feedback sent.",
+        "backupSaved": "Indstillingsbackup gemt.",
+        "backupFailed": "Kunne ikke gemme backup.",
+        "backupRestored": "Indstillinger gendannet. Genindlæser...",
+        "backupNotFound": "Ingen gemt backup fundet.",
+        "settingsReset": "Indstillinger nulstillet. Genindlæser..."
     },
     "videoMenu": {
         "notInterested": "Not interested",

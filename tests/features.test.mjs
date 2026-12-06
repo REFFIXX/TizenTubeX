@@ -177,3 +177,15 @@ test('diagnostics detects hardware codecs and parses Cobalt/WebView versions', (
   assert.equal(caps.ec3, true);
   assert.equal(caps.opus, true);
 });
+
+test('selectBestQuality filters unplayable/auto entries and falls back to lowest positive height', () => {
+  const qualities = [
+    { quality: 'auto', qualityLabel: 'Auto' },
+    { quality: 'hd1080', qualityLabel: '1080p Premium', isPlayable: false },
+    { quality: 'hd720', qualityLabel: '720p' },
+    { quality: 'large', qualityLabel: '480p' }
+  ];
+  assert.equal(selectBestQuality(qualities, 'best'), 'hd720');
+  assert.equal(selectBestQuality(qualities, '240p'), 'large');
+  assert.equal(selectBestQuality([{ quality: 'auto', qualityLabel: 'Auto' }], '1080p'), null);
+});

@@ -61,7 +61,7 @@ async function timedProbe(label, url) {
         const latencyMs = Date.now() - start;
         return {
             label,
-            ok: Boolean(res && (res.ok || res.status < 500)),
+            ok: Boolean(res && res.ok),
             latencyMs,
             detail: res ? `HTTP ${res.status}` : 'No response'
         };
@@ -93,8 +93,7 @@ export async function runDiagnosticsAndShowModal(update = false) {
     const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
     const engine = parseEngineVersion(ua);
 
-    const isDirectWebView = typeof window !== 'undefined' && window.location?.hostname === 'localhost';
-    const proxyUrl = isDirectWebView ? '/tizentubex/getState' : '/__tizentubex__/ping';
+    const proxyUrl = '/__tizentubex__/ping';
 
     const [proxyProbe, sbProbe, daProbe, rydProbe] = await Promise.all([
         timedProbe('Proxy :8211', proxyUrl),
@@ -102,6 +101,9 @@ export async function runDiagnosticsAndShowModal(update = false) {
         timedProbe('DeArrow', 'https://sponsor.ajay.app/api/branding?videoID=dQw4w9WgXcQ'),
         timedProbe('Return YouTube Dislike', 'https://returnyoutubedislikeapi.com/votes?videoId=dQw4w9WgXcQ')
     ]);
+    // SponsorBlock/DeArrow return 404 when reachable if a video has no entries
+    if (!sbProbe.ok && sbProbe.detail === 'HTTP 404') sbProbe.ok = true;
+    if (!daProbe.ok && daProbe.detail === 'HTTP 404') daProbe.ok = true;
 
     const videoBadges = [
         caps.av14kHdr ? 'AV1 4K HDR' : 'AV1: No',

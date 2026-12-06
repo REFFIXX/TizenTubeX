@@ -60,14 +60,23 @@ class ReturnYouTubeDislikeHandler {
         });
     }
 
+    #clearBadges() {
+        if (typeof document === 'undefined') return;
+        document.querySelectorAll('.ttx-ryd-count').forEach(el => el.remove());
+    }
+
     #onPlayerChange = () => {
-        if (!configRead('enableReturnYouTubeDislike')) return;
+        if (!configRead('enableReturnYouTubeDislike')) {
+            this.#clearBadges();
+            return;
+        }
         const videoId = this.#player?.getVideoData?.()?.video_id;
         if (!videoId) return;
 
         if (videoId !== this.#currentVideoId) {
             this.#currentVideoId = videoId;
             this.#currentDislikes = null;
+            this.#clearBadges();
             fetchDislikeCount(videoId).then(dislikes => {
                 if (this.#currentVideoId !== videoId || dislikes === null) return;
                 this.#currentDislikes = dislikes;
@@ -88,14 +97,27 @@ class ReturnYouTubeDislikeHandler {
     #applyDislikeLabel() {
         if (this.#currentDislikes === null) return false;
         const formatted = formatCompactCount(this.#currentDislikes);
-        const candidates = document.querySelectorAll(
+        const candidates = Array.from(document.querySelectorAll(
             'ytlr-button-renderer, ytlr-toggle-button-renderer, [aria-label*="Dislike"], [aria-label*="dislike"]'
-        );
+        ));
+        const candidateSet = new Set(candidates);
 
         let updated = false;
         for (const el of candidates) {
+            let parent = el.parentElement;
+            let hasCandidateAncestor = false;
+            while (parent) {
+                if (candidateSet.has(parent)) {
+                    hasCandidateAncestor = true;
+                    break;
+                }
+                parent = parent.parentElement;
+            }
+            if (hasCandidateAncestor) continue;
+
             const label = el.getAttribute('aria-label') || el.querySelector('[aria-label]')?.getAttribute('aria-label') || '';
-            if (!/dislike/i.test(label)) continue;
+            const hasDislikeIcon = Boolean(el.querySelector('[icon*="DISLIKE"], [idomkey*="dislike" i]'));
+            if (!/dislike/i.test(label) && !hasDislikeIcon) continue;
 
             let badge = el.querySelector('.ttx-ryd-count');
             if (!badge) {

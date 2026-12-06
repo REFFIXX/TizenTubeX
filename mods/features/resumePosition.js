@@ -82,24 +82,48 @@ export function applyRememberedPosition(watchEndpoint) {
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   let lastSavedAt = 0;
+  let lastWatchedVideoId = null;
 
   onPlayer((player) => {
     const saveCurrent = (force) => {
       if (!configRead('enableResumeFix')) return;
+      if (typeof location !== 'undefined' && (!location.hash.includes('/watch') || location.hash.startsWith('#/shorts'))) {
+        return;
+      }
       const now = Date.now();
       if (!force && now - lastSavedAt < SAVE_EVERY_MS) return;
       const videoId = player.getVideoData?.()?.video_id;
       const video = document.querySelector('video');
-      if (!videoId || !video) return;
+      if (!videoId || !video || !isFinite(video.duration) || video.duration <= 0) return;
+      if (force && video.currentTime === 0) return;
+      if (lastWatchedVideoId && lastWatchedVideoId !== videoId && video.currentTime < MIN_POSITION_S) {
+        lastWatchedVideoId = videoId;
+        return;
+      }
+      lastWatchedVideoId = videoId;
       lastSavedAt = now;
       recordPosition(videoId, video.currentTime, video.duration);
     };
 
-    const video = document.querySelector('video');
-    if (video) {
+    const attachVideoListeners = (attempts = 0) => {
+      const video = document.querySelector('video');
+      if (!video) {
+        if (attempts < 40) setTimeout(() => attachVideoListeners(attempts + 1), 250);
+        return;
+      }
+      if (video.__ttxResumeBound) return;
+      video.__ttxResumeBound = true;
       video.addEventListener('timeupdate', () => saveCurrent(false));
       video.addEventListener('pause', () => saveCurrent(true));
-    }
+      video.addEventListener('ended', () => {
+        const vid = player.getVideoData?.()?.video_id;
+        if (vid && isFinite(video.duration) && video.duration > 0) {
+          recordPosition(vid, video.duration, video.duration);
+        }
+      });
+    };
+
+    attachVideoListeners();
     window.addEventListener('hashchange', () => saveCurrent(true));
   });
 }

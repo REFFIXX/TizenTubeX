@@ -7,11 +7,21 @@ const fs = require('fs');
 const path = require('path');
 
 var isConnecting = false;
-const isTizen3 = tizen.systeminfo.getCapability('http://tizen.org/feature/platform.version').startsWith('3.0');
+function checkIsTizen3() {
+    try {
+        if (typeof tizen !== 'undefined' && tizen.systeminfo && typeof tizen.systeminfo.getCapability === 'function') {
+            const ver = tizen.systeminfo.getCapability('http://tizen.org/feature/platform.version');
+            return typeof ver === 'string' && ver.startsWith('3.0');
+        }
+    } catch (_) { }
+    return false;
+}
 
 function loadLocalUserScript() {
     const candidates = [
         path.join(__dirname, 'userScript.js'),
+        path.join(__dirname, 'service/dist/userScript.js'),
+        path.join(process.cwd(), 'service/dist/userScript.js'),
         path.join(__dirname, '../userScript.js'),
         path.join(__dirname, '../../dist/userScript.js'),
         path.join(__dirname, '../../../../dist/userScript.js')
@@ -27,10 +37,11 @@ function loadLocalUserScript() {
     return '';
 }
 
-function connectToDebugger(host, port, args) {
+function connectToDebugger(host, port, args, attempts = 0) {
     fetch(`http://${host}:${port}`).then(_ => {
         CDP({ host, port, local: true }, client => {
             isConnecting = false;
+            client.on('error', () => { isConnecting = false; });
             client.Runtime.enable();
             client.Page.enable();
 
@@ -47,9 +58,15 @@ function connectToDebugger(host, port, args) {
             client.Page.navigate({ url: `https://youtube.com/tv?additionalDataUrl=http%3A%2F%2Flocalhost%3A8195%2Fdial%2Fapps%2FYouTube${args ? `&${args}` : ''}` });
 
             client.Page.setBypassCSP({ enabled: true });
+        }).on('error', () => {
+            isConnecting = false;
         });
     }).catch(() => {
-        return setTimeout(() => connectToDebugger(host, port, args), 100);
+        if (attempts >= 50) {
+            isConnecting = false;
+            return;
+        }
+        return setTimeout(() => connectToDebugger(host, port, args, attempts + 1), 100);
     });
 }
 
@@ -66,19 +83,33 @@ function startDebugger(args) {
     return canConnectToDaemon().then(res => {
         if (!res.canConnectToDaemon) return false;
         const client = adbhost.createConnection({ host: '127.0.0.1', port: 26101 });
+        client._stream.on('error', () => { isConnecting = false; });
 
         client._stream.on('connect', () => {
-            const packageId = tizen.application.getAppInfo().packageId;
-            isConnecting = true;
-            const shellCmd = client.createStream(`shell:0 debug ${packageId}.TizenTubeX${isTizen3 ? ' 0' : ''}`);
-            shellCmd.on('data', (data) => {
-                const dataString = data.toString();
-                if (dataString.includes('debug')) {
-                    const port = Number(dataString.substr(dataString.indexOf(':') + 1, 6).replace(' ', ''));
-                    connectToDebugger(res.ip, port, args);
-                    setTimeout(() => client._stream.end(), 1000);
-                }
-            });
+            try {
+                const packageId = tizen.application.getAppInfo().packageId;
+                isConnecting = true;
+                let handled = false;
+                const shellCmd = client.createStream(`shell:0 debug ${packageId}.TizenTubeX${checkIsTizen3() ? ' 0' : ''}`);
+                shellCmd.on('error', () => { isConnecting = false; });
+                shellCmd.on('data', (data) => {
+                    if (handled) return;
+                    const dataString = data.toString();
+                    if (dataString.includes('debug')) {
+                        const match = dataString.match(/:\s*(\d+)/);
+                        const port = match ? Number(match[1]) : NaN;
+                        if (isFinite(port) && port > 0) {
+                            handled = true;
+                            connectToDebugger(res.ip, port, args);
+                        } else {
+                            isConnecting = false;
+                        }
+                        setTimeout(() => { try { client._stream.end(); } catch (_) { } }, 1000);
+                    }
+                });
+            } catch (_) {
+                isConnecting = false;
+            }
         });
 
         return true;

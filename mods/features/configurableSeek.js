@@ -33,12 +33,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     document.addEventListener('keydown', (evt) => {
         if (evt.keyCode !== LEFT_KEY_CODE && evt.keyCode !== RIGHT_KEY_CODE) return;
         if (!location.hash.includes('/watch')) return;
+        if (document.querySelector('ytlr-overlay-section-renderer')) return;
         const seekInterval = getSeekInterval();
         if (seekInterval === DEFAULT_SEEK_INTERVAL) return;
         if (!isProgressBarFocused()) return;
 
         const video = document.querySelector('video');
-        if (!video || video.ended) return;
+        if (!video || video.ended || !Number.isFinite(video.currentTime)) return;
 
         consumeEvent(evt);
         handledKeyCode = evt.keyCode;
@@ -54,4 +55,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         consumeEvent(evt);
         handledKeyCode = null;
     }, true);
+
+    window.addEventListener('blur', () => { handledKeyCode = null; });
+    window.addEventListener('hashchange', () => { handledKeyCode = null; });
 }

@@ -801,3 +801,40 @@ test('15. DeArrow caches negative misses and caps concurrent fetches', async () 
   ctx.JSON.parse(JSON.stringify(payload2));
   assert.equal(fetchCount, 10, 'Negative DeArrow cache must prevent duplicate 404 fetches');
 });
+
+test('16. preferredVideoCodec vp9 matches vp09.* streams and SponsorBlock overlay checks videoID', () => {
+  const { ctx, win } = createUserScriptSandbox({
+    preferredVideoCodec: 'vp9',
+    videoQualityPriority: 'codec',
+    enableHdr: true,
+    enableSponsorBlock: true,
+    sponsorBlockManualSkips: ['intro']
+  });
+
+  const playerPayload = {
+    streamingData: {
+      adaptiveFormats: [
+        { itag: 137, mimeType: 'video/mp4; codecs="avc1.640028"', height: 1080 },
+        { itag: 303, mimeType: 'video/webm; codecs="vp09.02.51.10"', height: 2160 },
+        { itag: 251, mimeType: 'audio/webm; codecs="opus"', height: 0 }
+      ]
+    }
+  };
+  const outPlayer = ctx.JSON.parse(JSON.stringify(playerPayload));
+  const outVideos = outPlayer.streamingData.adaptiveFormats.filter(f => f.mimeType.startsWith('video/'));
+  assert.equal(outVideos.length, 1);
+  assert.equal(outVideos[0].itag, 303, 'vp9 preference must retain vp09.* streams');
+
+  // Stale SponsorBlock segments for videoA must NOT inject into videoB /next payload
+  win.sponsorblock = {
+    videoID: 'videoA',
+    skippableCategories: ['intro'],
+    segments: [{ UUID: 'u1', category: 'intro', segment: [0, 10] }]
+  };
+  const nextPayload = {
+    currentVideoEndpoint: { watchEndpoint: { videoId: 'videoB' } },
+    playerOverlays: { playerOverlayRenderer: { timelyActionRenderers: [] } }
+  };
+  const outNext = ctx.JSON.parse(JSON.stringify(nextPayload));
+  assert.equal(outNext.playerOverlays.playerOverlayRenderer.timelyActionRenderers.length, 0);
+});

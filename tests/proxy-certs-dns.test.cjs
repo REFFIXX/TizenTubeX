@@ -299,3 +299,86 @@ test('injectUserScriptTag is idempotent and appends cache-buster version when pr
   const twice = startServer.injectUserScriptTag(once, '12345');
   assert.equal(twice, once, 'injectUserScriptTag must never double-inject userScript.js');
 });
+
+test('custom https preserves multiple Set-Cookie headers and handles split chunked 0\\r\\n\\r\\n terminator', async () => {
+  const customHttps = require('../standalone/service/utils/https.js');
+  const tmpDir = fs.mkdtempSync(path.join(process.cwd(), 'tmp-https-test-'));
+  let server;
+  try {
+    const { caCert, caPrivateKey } = createTestCa(tmpDir);
+    const hostCert = startServer.createHostCertificate('127.0.0.1', caCert, caPrivateKey, Date.now());
+    server = tls.createServer({ key: hostCert.key, cert: hostCert.cert }, (socket) => {
+      socket.once('data', () => {
+        socket.write(
+          'HTTP/1.1 200 OK\r\n' +
+          'Transfer-Encoding: chunked\r\n' +
+          'Set-Cookie: a=1; Path=/\r\n' +
+          'Set-Cookie: b=2; Path=/\r\n' +
+          '\r\n' +
+          '5\r\nhello\r\n0\r\n'
+        );
+        setTimeout(() => {
+          if (!socket.destroyed) socket.write('\r\n');
+        }, 25);
+      });
+    });
+
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address();
+
+    const result = await new Promise((resolve, reject) => {
+      const req = customHttps.get({
+        hostname: '127.0.0.1',
+        port,
+        path: '/',
+        rejectUnauthorized: false
+      }, (res) => {
+        let body = '';
+        res.on('data', (chunk) => { body += chunk.toString('utf8'); });
+        res.on('end', () => resolve({ statusCode: res.statusCode, headers: res.headers, body }));
+      });
+      req.on('error', reject);
+    });
+
+    assert.equal(result.statusCode, 200);
+    assert.deepEqual(result.headers['set-cookie'], ['a=1; Path=/', 'b=2; Path=/']);
+    assert.equal(result.body, 'hello');
+  } finally {
+    if (server) await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('cobaltProxyServer regenerates cached host certificate when caFingerprint mismatches', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(process.cwd(), 'tmp-ca-fp-test-'));
+  let proxyServer;
+  try {
+    const { caCert, caPrivateKey, caCertPath, caKeyPath } = createTestCa(tmpDir);
+    const staleHostCert = startServer.createHostCertificate('www.youtube.com', caCert, caPrivateKey, Date.now());
+    const cacheFile = path.join(tmpDir, 'tizentubex-host-www.youtube.com.json');
+    fs.writeFileSync(cacheFile, JSON.stringify({
+      cert: staleHostCert.cert,
+      key: staleHostCert.key,
+      notBefore: staleHostCert.notBefore,
+      notAfter: staleHostCert.notAfter,
+      caFingerprint: 'stale-fingerprint-mismatch'
+    }));
+
+    proxyServer = startServer({
+      caCertPath,
+      caKeyPath,
+      certCacheDir: tmpDir,
+      listenHost: '127.0.0.1',
+      listenPort: 0
+    });
+    await new Promise((resolve) => proxyServer.once('listening', resolve));
+
+    const fresh = proxyServer.getValidHostCertificate('www.youtube.com');
+    assert.notEqual(fresh.cert, staleHostCert.cert, 'Stale cached cert with mismatched caFingerprint must be regenerated');
+    const persisted = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
+    assert.notEqual(persisted.caFingerprint, 'stale-fingerprint-mismatch');
+  } finally {
+    if (proxyServer) await new Promise((resolve) => proxyServer.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

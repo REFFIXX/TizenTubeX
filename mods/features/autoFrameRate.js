@@ -1,12 +1,29 @@
-import { configRead } from "../config.js";
+import { configRead, configChangeEmitter } from "../config.js";
 
 function attachToVideoPlayer() {
     const player = document.querySelector('.html5-video-player');
-    const video = document.querySelector('video');
-    if (!player || !video) return setTimeout(attachToVideoPlayer, 500);
+    if (!player) return setTimeout(attachToVideoPlayer, 500);
+
+    let pauseTimer = null;
+    let lastAppliedFps = 0;
+
+    const resetFrameRate = () => {
+        if (pauseTimer) {
+            clearTimeout(pauseTimer);
+            pauseTimer = null;
+        }
+        if (lastAppliedFps !== 0 && window.h5vcc?.tizentube?.SetFrameRate) {
+            window.h5vcc.tizentube.SetFrameRate(0);
+            lastAppliedFps = 0;
+        }
+    };
 
     player.addEventListener('onPlaybackStartExternal', () => {
         try {
+            if (pauseTimer) {
+                clearTimeout(pauseTimer);
+                pauseTimer = null;
+            }
             if (window.location.href.indexOf('watch') === -1) return;
             const statsForNerds = player.getStatsForNerds?.();
             if (!statsForNerds?.resolution) return;
@@ -15,15 +32,23 @@ function attachToVideoPlayer() {
             const pauseFor = configRead('autoFrameRatePauseVideoFor');
 
             if (resolutionMatch) {
-                const fps = resolutionMatch[3];
-                if (configRead('autoFrameRate') && window.h5vcc && window.h5vcc.tizentube && window.h5vcc.tizentube.SetFrameRate) {
-                    if (pauseFor > 0) {
+                const fps = parseFloat(resolutionMatch[3]);
+                if (configRead('autoFrameRate') && window.h5vcc?.tizentube?.SetFrameRate) {
+                    const video = document.querySelector('video');
+                    if (pauseFor > 0 && video) {
                         video.pause();
-                        setTimeout(() => {
-                            video.play();
+                        pauseTimer = setTimeout(() => {
+                            pauseTimer = null;
+                            if (window.location.href.indexOf('watch') !== -1) {
+                                const playPromise = video.play();
+                                if (playPromise && typeof playPromise.catch === 'function') {
+                                    playPromise.catch(() => {});
+                                }
+                            }
                         }, pauseFor);
                     }
-                    window.h5vcc.tizentube.SetFrameRate(parseFloat(fps));
+                    window.h5vcc.tizentube.SetFrameRate(fps);
+                    lastAppliedFps = fps;
                 }
             }
         } catch (e) {
@@ -34,9 +59,13 @@ function attachToVideoPlayer() {
     window.addEventListener('hashchange', () => {
         // Reset display frame rate when leaving the watch page
         if (window.location.href.indexOf('watch') === -1) {
-            if (configRead('autoFrameRate') && window.h5vcc && window.h5vcc.tizentube && window.h5vcc.tizentube.SetFrameRate) {
-                window.h5vcc.tizentube.SetFrameRate(0);
-            }
+            resetFrameRate();
+        }
+    });
+
+    configChangeEmitter.addEventListener('configChange', (e) => {
+        if (e.detail?.key === 'autoFrameRate' && !e.detail?.value) {
+            resetFrameRate();
         }
     });
 }

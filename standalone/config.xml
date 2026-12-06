@@ -30,6 +30,7 @@
     <tizen:privilege name="http://tizen.org/privilege/mediacapture"/>
     <tizen:privilege name="http://tizen.org/privilege/unlimitedstorage"/>
     <tizen:privilege name="http://tizen.org/privilege/application.launch"/>
+    <tizen:privilege name="http://tizen.org/privilege/application.info"/>
     <tizen:profile name="tv-samsung"/>
     <tizen:service id="ttx2K8m4R9.StandaloneService" auto-restart="true" on-boot="false">
         <tizen:content src="service/dist/index.js"/>

@@ -22,26 +22,38 @@ const apps = {
         pid: null,
         additionalData: {},
         launch(launchData) {
-            const tbPackageId = tizen.application.getAppInfo().packageId;
-            tizen.application.launchAppControl(
-                new tizen.ApplicationControl(
-                    "http://tizen.org/appcontrol/operation/view",
-                    null,
-                    null,
-                    null,
-                    [
-                        new tizen.ApplicationControlData("module", [JSON.stringify(
-                            {
-                                moduleName: '@reffixx/tizentubex',
-                                moduleType: 'npm',
-                                args: launchData
-                            }
-                        )])
-                    ]
-                ), `${tbPackageId}.${global.isTizenTube ? 'TizenTubeX' : 'TizenBrewStandalone'}`);
+            try {
+                const tbPackageId = tizen.application.getAppInfo().packageId;
+                tizen.application.launchAppControl(
+                    new tizen.ApplicationControl(
+                        "http://tizen.org/appcontrol/operation/view",
+                        null,
+                        null,
+                        null,
+                        [
+                            new tizen.ApplicationControlData("module", [JSON.stringify(
+                                {
+                                    moduleName: '@reffixx/tizentubex',
+                                    moduleType: 'npm',
+                                    args: launchData || ''
+                                }
+                            )])
+                        ]
+                    ), `${tbPackageId}.${global.isTizenTube ? 'TizenTubeX' : 'TizenBrewStandalone'}`);
+            } catch (_) { }
         }
     }
 };
+
+function safeGetCapability(uri, fallback) {
+    try {
+        if (typeof tizen !== 'undefined' && tizen.systeminfo && typeof tizen.systeminfo.getCapability === 'function') {
+            const val = tizen.systeminfo.getCapability(uri);
+            if (typeof val === 'string' && val.length > 0) return val;
+        }
+    } catch (_) { }
+    return fallback;
+}
 
 const dialServer = new dial.Server({
     expressApp: app,
@@ -49,8 +61,8 @@ const dialServer = new dial.Server({
     prefix: "/dial",
     manufacturer: 'REFFIXX',
     modelName: 'TizenTubeX',
-    friendlyName: `TizenTubeX (${tizen.systeminfo.getCapability('http://tizen.org/system/model_name')})`,
-    uuid: uuid.v5(tizen.systeminfo.getCapability('http://tizen.org/system/tizenid'), '9c4e7f21-6a83-4d90-b5e2-71c84a90e3f1'),
+    friendlyName: `TizenTubeX (${safeGetCapability('http://tizen.org/system/model_name', 'TV')})`,
+    uuid: uuid.v5(safeGetCapability('http://tizen.org/system/tizenid', 'tizentubex-default-id'), '9c4e7f21-6a83-4d90-b5e2-71c84a90e3f1'),
     delegate: {
         getApp(appName) {
             return apps[appName];
@@ -59,7 +71,8 @@ const dialServer = new dial.Server({
             console.log(`Got request to launch ${appName} with launch data: ${launchData}`);
             const app = apps[appName];
             if (app) {
-                const parsedData = launchData.split('&').reduce((acc, cur) => {
+                const rawLaunchData = typeof launchData === 'string' ? launchData : '';
+                const parsedData = rawLaunchData.split('&').reduce((acc, cur) => {
                     const parts = cur.split('=');
                     const key = parts[0];
                     const value = parts[1];
@@ -104,18 +117,29 @@ const dialServer = new dial.Server({
     }
 });
 
-setInterval(() => {
-    tizen.application.getAppsContext((appsContext) => {
-        const tbPackageId = tizen.application.getAppInfo().packageId;
-        const runningApp = appsContext.find(a => a.appId === `${tbPackageId}.${global.isTizenTube ? 'TizenTubeX' : 'TizenBrewStandalone'}`);
-        if (!runningApp) {
-            apps["YouTube"].state = "stopped";
-            apps["YouTube"].pid = null;
-            apps["YouTube"].additionalData = {};
-        }
-    });
+const dialInterval = setInterval(() => {
+    try {
+        if (typeof tizen === 'undefined' || !tizen.application || typeof tizen.application.getAppsContext !== 'function') return;
+        tizen.application.getAppsContext((appsContext) => {
+            try {
+                const tbPackageId = tizen.application.getAppInfo().packageId;
+                const runningApp = Array.isArray(appsContext)
+                    ? appsContext.find(a => a.appId === `${tbPackageId}.${global.isTizenTube ? 'TizenTubeX' : 'TizenBrewStandalone'}`)
+                    : null;
+                if (!runningApp) {
+                    apps["YouTube"].state = "stopped";
+                    apps["YouTube"].pid = null;
+                    apps["YouTube"].additionalData = {};
+                }
+            } catch (_) { }
+        }, () => { });
+    } catch (_) { }
 }, 5000);
+if (typeof dialInterval.unref === 'function') dialInterval.unref();
 
-app.listen(PORT, () => {
+const dialHttpServer = app.listen(PORT, () => {
     dialServer.start();
 });
+if (dialHttpServer && typeof dialHttpServer.on === 'function') {
+    dialHttpServer.on('error', () => { });
+}

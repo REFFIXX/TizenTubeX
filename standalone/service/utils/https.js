@@ -107,6 +107,7 @@ function ResponseParser(request) {
     this.contentLength = null;
     this.chunked = false;
     this.chunkRemaining = null;
+    this.readingTrailers = false;
     this.complete = false;
 }
 
@@ -196,7 +197,13 @@ ResponseParser.prototype.parseHeaders = function () {
 
         var value = line.slice(colon + 1).replace(/^\s+|\s+$/g, "");
 
-        if (headers[name] === undefined) {
+        if (name === "set-cookie") {
+            if (headers[name] === undefined) {
+                headers[name] = [value];
+            } else {
+                headers[name].push(value);
+            }
+        } else if (headers[name] === undefined) {
             headers[name] = value;
         } else {
             headers[name] += ", " + value;
@@ -288,6 +295,27 @@ ResponseParser.prototype.parseFixedLength = function () {
 
 ResponseParser.prototype.parseChunked = function () {
     while (!this.complete) {
+        if (this.readingTrailers) {
+            if (
+                this.buffer.length >= 2 &&
+                this.buffer[0] === 13 &&
+                this.buffer[1] === 10
+            ) {
+                this.buffer = this.buffer.slice(2);
+                this.readingTrailers = false;
+                this.completeResponse();
+                return true;
+            }
+            var trailerEnd = this.buffer.indexOf("\r\n\r\n");
+            if (trailerEnd === -1) {
+                return false;
+            }
+            this.buffer = this.buffer.slice(trailerEnd + 4);
+            this.readingTrailers = false;
+            this.completeResponse();
+            return true;
+        }
+
         if (this.chunkRemaining === null) {
             var lineEnd = this.buffer.indexOf("\r\n");
 
@@ -313,25 +341,8 @@ ResponseParser.prototype.parseChunked = function () {
             }
 
             if (size === 0) {
-                if (
-                    this.buffer.length >= 2 &&
-                    this.buffer[0] === 13 &&
-                    this.buffer[1] === 10
-                ) {
-                    this.buffer = this.buffer.slice(2);
-                    this.completeResponse();
-                    return true;
-                }
-
-                var trailerEnd = this.buffer.indexOf("\r\n\r\n");
-
-                if (trailerEnd === -1) {
-                    return false;
-                }
-
-                this.buffer = this.buffer.slice(trailerEnd + 4);
-                this.completeResponse();
-                return true;
+                this.readingTrailers = true;
+                continue;
             }
 
             this.chunkRemaining = size;
@@ -413,6 +424,7 @@ function ClientRequest(options) {
     this.headers = copyHeaders(options.headers);
     this.socket = null;
     this.tcpSocket = null;
+    this.secureConnected = false;
     this.parser = null;
     this.requestSent = false;
     this.responseEmitted = false;
@@ -477,11 +489,14 @@ ClientRequest.prototype.connectWithHost = function (connectHost, serverHostname,
     });
 
     tcp.once("connect", function () {
+        var sni = self.options.servername || serverHostname;
         var tlsOptions = {
             socket: tcp,
-            servername: self.options.servername || serverHostname,
             rejectUnauthorized: self.options.rejectUnauthorized !== false,
         };
+        if (sni && !net.isIP(sni)) {
+            tlsOptions.servername = sni;
+        }
 
         if (process.features && process.features.tls_npn) {
             tlsOptions.NPNProtocols = ["http/1.1"];
@@ -536,6 +551,7 @@ ClientRequest.prototype.connectWithHost = function (connectHost, serverHostname,
             }
 
             self.installSocket();
+            self.secureConnected = true;
             self.sendRequest();
         });
 
@@ -619,7 +635,7 @@ ClientRequest.prototype.sendRequest = function () {
         return;
     }
 
-    if (!this.socket) {
+    if (!this.socket || !this.secureConnected) {
         return;
     }
 
@@ -628,10 +644,29 @@ ClientRequest.prototype.sendRequest = function () {
     }
 
     var self = this;
-    var lines = [];
+    var totalLen = 0;
+    for (var b = 0; b < this.body.length; b++) {
+        totalLen += this.body[b].length;
+    }
 
+    var sendHeaders = {};
     Object.keys(this.headers).forEach(function (name) {
-        var value = self.headers[name];
+        var lower = name.toLowerCase();
+        if (lower === "transfer-encoding" || lower === "connection") {
+            return;
+        }
+        sendHeaders[name] = self.headers[name];
+    });
+    if (totalLen > 0 || this.method === "POST" || this.method === "PUT" || this.method === "PATCH") {
+        if (!hasHeader(sendHeaders, "content-length")) {
+            sendHeaders["Content-Length"] = String(totalLen);
+        }
+    }
+    sendHeaders.Connection = "close";
+
+    var lines = [];
+    Object.keys(sendHeaders).forEach(function (name) {
+        var value = sendHeaders[name];
 
         if (Array.isArray(value)) {
             value = value.join(", ");
@@ -719,7 +754,7 @@ ClientRequest.prototype.fail = function (error) {
         this.tcpSocket.destroy();
     }
 
-    if (this.response) {
+    if (this.response && typeof this.response.destroy === "function") {
         this.response.destroy();
     }
 

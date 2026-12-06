@@ -12,6 +12,8 @@ function shallowCloneGuideItem(item) {
     return Object.assign({}, item);
 }
 
+let isUpdatingOrderFromGuide = false;
+
 export function transformGuideJson(r) {
     if (!r || typeof r !== 'object') return r;
     try {
@@ -24,17 +26,25 @@ export function transformGuideJson(r) {
         }
         const order = configRead('sidebarContentsOrder');
         if (Array.isArray(order)) {
+            const nextOrder = order.slice();
             let orderChanged = false;
             for (const item of guideSection.items) {
                 const itemOrder = item.guideEntryRenderer?.navigationEndpoint?.browseEndpoint?.browseId
                     || (item.guideEntryRenderer?.navigationEndpoint?.searchEndpoint && 'search');
-                if (itemOrder && !order.some(orderItem =>
-                    (typeof orderItem === 'object' ? orderItem.browseId : orderItem) === itemOrder)) {
-                    order.push(itemOrder);
+                if (itemOrder && !nextOrder.some(orderItem =>
+                    (typeof orderItem === 'object' && orderItem !== null ? orderItem.browseId : orderItem) === itemOrder)) {
+                    nextOrder.push(itemOrder);
                     orderChanged = true;
                 }
             }
-            if (orderChanged) configWrite('sidebarContentsOrder', order);
+            if (orderChanged) {
+                isUpdatingOrderFromGuide = true;
+                try {
+                    configWrite('sidebarContentsOrder', nextOrder);
+                } finally {
+                    isUpdatingOrderFromGuide = false;
+                }
+            }
         }
         if (configRead('sidebarContentsOrder')?.length === 0) {
             const newOrder = [];
@@ -46,7 +56,12 @@ export function transformGuideJson(r) {
                     newOrder.push('search');
                 }
             }
-            configWrite('sidebarContentsOrder', newOrder);
+            isUpdatingOrderFromGuide = true;
+            try {
+                configWrite('sidebarContentsOrder', newOrder);
+            } finally {
+                isUpdatingOrderFromGuide = false;
+            }
         } else {
             const currentOrder = configRead('sidebarContentsOrder');
             const items = guideSection.items;
@@ -78,7 +93,7 @@ export function transformGuideJson(r) {
             const placed = new Set();
             const placedIds = new Set();
             for (const orderItem of currentOrder) {
-                const browseId = typeof orderItem === 'object' ? orderItem.browseId : orderItem;
+                const browseId = typeof orderItem === 'object' && orderItem !== null ? orderItem.browseId : orderItem;
                 if (browseId && placedIds.has(browseId)) continue;
                 const index = copiedItems.findIndex(item => {
                     const itemBrowseId = item.guideEntryRenderer?.navigationEndpoint?.browseEndpoint?.browseId;
@@ -126,10 +141,9 @@ export function transformGuideJson(r) {
             for (let j = 0; j < section.items.length; j++) {
                 const item = section.items[j].guideEntryRenderer;
                 if (!item) continue;
-                if ((disabledSidebarContents?.length &&
-                    disabledSidebarContents.includes(item.navigationEndpoint?.browseEndpoint ?
-                        item.navigationEndpoint.browseEndpoint.browseId :
-                        'search'))
+                const itemId = item.navigationEndpoint?.browseEndpoint?.browseId
+                    || (item.navigationEndpoint?.searchEndpoint ? 'search' : null);
+                if ((disabledSidebarContents?.length && itemId && disabledSidebarContents.includes(itemId))
                     || (disableChannelsOnSidebar && item?.thumbnail)) {
                     section.items.splice(j, 1);
                     j--;
@@ -144,11 +158,13 @@ export function transformGuideJson(r) {
 }
 
 configChangeEmitter.addEventListener('configChange', (e) => {
+    if (isUpdatingOrderFromGuide) return;
     if (
         e.detail.key === 'disabledSidebarContents' ||
         e.detail.key === 'disableChannelsOnSidebar' ||
         e.detail.key === 'sidebarContentsOrder' ||
-        e.detail.key === 'enableSidebarRefreshButton'
+        e.detail.key === 'enableSidebarRefreshButton' ||
+        e.detail.key === 'enableShorts'
     ) {
         const commandExecutor = getCommandExecutor();
         if (commandExecutor) {

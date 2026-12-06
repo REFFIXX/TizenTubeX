@@ -60,15 +60,32 @@ class PlaybackInfoHud {
             this.#player = player;
             this.#player.addEventListener('onStateChange', this.#handleStateChange);
         });
+        if (typeof window !== 'undefined') {
+            window.addEventListener('hashchange', () => {
+                if (!location.hash.includes('/watch')) {
+                    clearTimeout(this.#hudTimeout);
+                    this.#lastShownVideoId = null;
+                }
+            });
+        }
     }
 
     #handleStateChange = () => {
         if (!configRead('enablePlaybackInfoHud')) return;
         const state = this.#player?.getPlayerStateObject?.();
+        if (state?.isEnded) {
+            clearTimeout(this.#hudTimeout);
+            this.#lastShownVideoId = null;
+            return;
+        }
         const videoData = this.#player?.getVideoData?.();
         const videoId = videoData?.video_id;
 
-        if (!state?.isPlaying || !videoId || videoId === this.#lastShownVideoId) return;
+        if (!state?.isPlaying) {
+            clearTimeout(this.#hudTimeout);
+            return;
+        }
+        if (!videoId || videoId === this.#lastShownVideoId) return;
 
         const statsObj = this.#player?.getVideoStats?.();
         if (statsObj && Object.values(statsObj).includes('shortspage')) return;
@@ -76,6 +93,7 @@ class PlaybackInfoHud {
         clearTimeout(this.#hudTimeout);
         this.#hudTimeout = setTimeout(() => {
             if (!configRead('enablePlaybackInfoHud')) return;
+            if (!this.#player?.getPlayerStateObject?.()?.isPlaying) return;
             const currentId = this.#player?.getVideoData?.()?.video_id;
             if (!currentId || currentId === this.#lastShownVideoId) return;
 

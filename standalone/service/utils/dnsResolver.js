@@ -77,12 +77,15 @@ function createResolver(config) {
             return cb(null, '127.0.0.1', 4);
         }
 
-        var cached = getCached(lower);
+        var reqFamily = (opts && opts.family) ? opts.family : 4;
+        var cacheKey = lower + ':' + reqFamily + ':' + (opts && opts.all ? 'all' : 'one');
+        var cached = getCached(cacheKey);
         if (cached) {
             return cb(null, cached.address, cached.family);
         }
 
         var settled = false;
+        var fallbackStarted = false;
         var timer = null;
 
         function finishWithResult(err, address, family) {
@@ -90,12 +93,13 @@ function createResolver(config) {
             settled = true;
             if (timer) clearTimeout(timer);
             if (err) return cb(err);
-            setCached(lower, address, family || 4);
-            cb(null, address, family || 4);
+            setCached(cacheKey, address, family || reqFamily);
+            cb(null, address, family || reqFamily);
         }
 
         function tryFallback(primaryReason) {
-            if (settled) return;
+            if (settled || fallbackStarted) return;
+            fallbackStarted = true;
             var fallbackDone = false;
             var fallbackTimer = setTimeout(function () {
                 if (fallbackDone || settled) return;
@@ -133,15 +137,23 @@ function createResolver(config) {
         }, timeoutMs);
 
         try {
-            var lookupOpts = opts.all ? { all: true } : { family: opts.family || 4 };
+            var lookupOpts = opts && opts.all ? { all: true } : { family: reqFamily };
             lookupImpl(trimmed, lookupOpts, function (err, address, family) {
                 if (settled) return;
                 clearTimeout(timer);
                 if (!err && address) {
                     if (Array.isArray(address) && address.length > 0) {
-                        return finishWithResult(null, address[0].address, address[0].family || 4);
+                        if (opts && opts.all) {
+                            var sorted = address.slice().sort(function (a, b) {
+                                return (a.family === 4 ? 0 : 1) - (b.family === 4 ? 0 : 1);
+                            });
+                            return finishWithResult(null, sorted, sorted[0].family || 4);
+                        }
+                        var v4 = address.find(function (a) { return a.family === 4; });
+                        var chosen = v4 || address[0];
+                        return finishWithResult(null, chosen.address, chosen.family || reqFamily);
                     }
-                    return finishWithResult(null, address, family || 4);
+                    return finishWithResult(null, address, family || reqFamily);
                 }
                 tryFallback(err ? err.message : 'empty lookup result');
             });
@@ -162,7 +174,14 @@ function createResolver(config) {
             resolveHost(hostname, opts, function (err, address, family) {
                 if (err) return cb(err);
                 if (opts && opts.all) {
+                    if (Array.isArray(address)) {
+                        return cb(null, address);
+                    }
                     return cb(null, [{ address: address, family: family || 4 }]);
+                }
+                if (Array.isArray(address)) {
+                    var first = address[0];
+                    return cb(null, first ? first.address : address, (first && first.family) || 4);
                 }
                 cb(null, address, family || 4);
             });

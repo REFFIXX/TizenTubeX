@@ -93,9 +93,13 @@ const defaultConfig = {
 };
 
 let localConfig;
+let isResettingOrRestoring = false;
 
 try {
-  localConfig = JSON.parse(window.localStorage[CONFIG_KEY]);
+  const raw = typeof window !== 'undefined' && window.localStorage ? window.localStorage[CONFIG_KEY] : null;
+  localConfig = (typeof raw === 'string' && raw.length > 0 && raw !== 'undefined')
+    ? JSON.parse(raw)
+    : Object.assign({}, defaultConfig);
   if (!localConfig || typeof localConfig !== 'object') {
     localConfig = Object.assign({}, defaultConfig);
   }
@@ -118,6 +122,7 @@ export function configRead(key) {
 }
 
 export function configWrite(key, value) {
+  if (isResettingOrRestoring) return;
   if (localConfig.enableDebugLogs) {
     console.info('Setting key', key, 'to', value);
   }
@@ -125,8 +130,32 @@ export function configWrite(key, value) {
   if (key === 'preferredVideoCodec') {
     localConfig.videoPreferredCodec = value;
   }
-  window.localStorage[CONFIG_KEY] = JSON.stringify(localConfig);
+  try {
+    window.localStorage[CONFIG_KEY] = JSON.stringify(localConfig);
+  } catch (err) {
+    console.warn('Config write failed:', err);
+  }
   configChangeEmitter.dispatchEvent(new CustomEvent('configChange', { detail: { key, value } }));
+}
+
+export function configReplaceAll(data) {
+  isResettingOrRestoring = true;
+  localConfig = Object.assign({}, defaultConfig, data && typeof data === 'object' ? data : {});
+  try {
+    window.localStorage[CONFIG_KEY] = JSON.stringify(localConfig);
+  } catch (err) {
+    console.warn('Config replace failed:', err);
+  }
+}
+
+export function configReset() {
+  isResettingOrRestoring = true;
+  localConfig = Object.assign({}, defaultConfig);
+  try {
+    delete window.localStorage[CONFIG_KEY];
+  } catch (err) {
+    console.warn('Config reset failed:', err);
+  }
 }
 
 export const configChangeEmitter = {

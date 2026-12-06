@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const http = require('http');
 const ogHttps = require('https');
 const https = require('./https.js');
@@ -134,6 +135,8 @@ let cachedScriptBody = '';
 function loadLocalUserScriptWithMeta() {
     const candidates = [
         path.join(__dirname, 'userScript.js'),
+        path.join(__dirname, 'service/dist/userScript.js'),
+        path.join(process.cwd(), 'service/dist/userScript.js'),
         path.join(__dirname, '../dist/userScript.js'),
         path.join(__dirname, '../../../dist/userScript.js')
     ];
@@ -211,9 +214,9 @@ function startServer(options) {
     const nowFn = opts.nowFn || Date.now;
     const lookupFn = opts.lookupFn || dnsResolver.createLookupFn();
 
-    const caCertificate = forge.pki.certificateFromPem(
-        fs.readFileSync(caCertPath, 'utf8')
-    );
+    const caCertPem = fs.readFileSync(caCertPath, 'utf8');
+    const caCertificate = forge.pki.certificateFromPem(caCertPem);
+    const caFingerprint = crypto.createHash('sha256').update(caCertPem).digest('hex');
 
     const caPrivateKey = forge.pki.privateKeyFromPem(
         fs.readFileSync(caKeyPath, 'utf8')
@@ -240,7 +243,7 @@ function startServer(options) {
     function getValidHostCertificate(hostname) {
         const currentNow = nowFn();
         const memCached = memoryCerts[hostname];
-        if (isCertificateValidAt(memCached, currentNow)) {
+        if (isCertificateValidAt(memCached, currentNow) && memCached.caFingerprint === caFingerprint) {
             return { key: memCached.key, cert: memCached.cert };
         }
 
@@ -250,7 +253,7 @@ function startServer(options) {
         try {
             if (fs.existsSync(cachePath)) {
                 const diskCached = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
-                if (isCertificateValidAt(diskCached, currentNow)) {
+                if (isCertificateValidAt(diskCached, currentNow) && diskCached.caFingerprint === caFingerprint) {
                     memoryCerts[hostname] = diskCached;
                     return { key: diskCached.key, cert: diskCached.cert };
                 }
@@ -258,6 +261,7 @@ function startServer(options) {
         } catch (_) { }
 
         const generated = createHostCertificate(hostname, caCertificate, caPrivateKey, currentNow);
+        generated.caFingerprint = caFingerprint;
         if (currentNow >= MIN_VALID_EPOCH) {
             memoryCerts[hostname] = generated;
             try {
@@ -272,7 +276,12 @@ function startServer(options) {
     }
 
     function tunnel(hostname, port, clientSocket, initialData) {
+        clientSocket.on('error', () => {
+            try { clientSocket.destroy(); } catch (_) { }
+        });
+
         lookupFn(hostname, { family: 4 }, (lookupErr, resolvedIp) => {
+            if (clientSocket.destroyed) return;
             if (lookupErr) {
                 try {
                     clientSocket.write('HTTP/1.1 502 Bad Gateway\r\n\r\n');
@@ -282,6 +291,10 @@ function startServer(options) {
             }
 
             const targetSocket = net.connect(Number(port), resolvedIp, () => {
+                if (clientSocket.destroyed) {
+                    try { targetSocket.destroy(); } catch (_) { }
+                    return;
+                }
                 clientSocket.write(
                     'HTTP/1.1 200 Connection Established\r\n\r\n'
                 );
@@ -297,8 +310,15 @@ function startServer(options) {
             targetSocket.on('error', () => {
                 try { clientSocket.destroy(); } catch (_) { }
             });
-            clientSocket.on('error', () => {
-                try { targetSocket.destroy(); } catch (_) { }
+            targetSocket.on('close', () => {
+                if (!clientSocket.destroyed) {
+                    try { clientSocket.destroy(); } catch (_) { }
+                }
+            });
+            clientSocket.on('close', () => {
+                if (!targetSocket.destroyed) {
+                    try { targetSocket.destroy(); } catch (_) { }
+                }
             });
         });
     }
@@ -354,10 +374,18 @@ function startServer(options) {
                         response.writeHead(413, { 'content-type': 'application/json', 'content-length': '21', 'connection': 'close' });
                         return response.end('{"error":"too_large"}');
                     }
+                    let raw;
                     try {
-                        const raw = Buffer.concat(bodyChunks).toString('utf8');
+                        raw = Buffer.concat(bodyChunks).toString('utf8');
                         JSON.parse(raw);
-                        fs.writeFileSync(backupFilePath, raw, 'utf8');
+                    } catch (_) {
+                        response.writeHead(400, { 'content-type': 'application/json', 'content-length': '24', 'connection': 'close' });
+                        return response.end('{"error":"invalid_json"}');
+                    }
+                    try {
+                        const tmpBackupPath = `${backupFilePath}.tmp`;
+                        fs.writeFileSync(tmpBackupPath, raw, 'utf8');
+                        fs.renameSync(tmpBackupPath, backupFilePath);
                         response.writeHead(200, {
                             'content-type': 'application/json',
                             'content-length': '11',
@@ -365,8 +393,8 @@ function startServer(options) {
                         });
                         return response.end('{"ok":true}');
                     } catch (_) {
-                        response.writeHead(400, { 'content-type': 'application/json', 'content-length': '24', 'connection': 'close' });
-                        return response.end('{"error":"invalid_json"}');
+                        response.writeHead(500, { 'content-type': 'application/json', 'content-length': '24', 'connection': 'close' });
+                        return response.end('{"error":"write_failed"}');
                     }
                 });
                 return;
@@ -421,6 +449,9 @@ function startServer(options) {
             rejectUnauthorized: true,
             maxHeaderSize: 1024 * 1024
         }, targetResponse => {
+            targetResponse.on('error', () => {
+                try { response.destroy(); } catch (_) { }
+            });
             const headers = Object.assign({}, targetResponse.headers);
             const contentType = String(headers['content-type'] || headers['Content-Type'] || '').toLowerCase();
             const shouldInjectHtml = isTvPath && targetResponse.statusCode === 200 && contentType.indexOf('text/html') !== -1;
@@ -505,10 +536,20 @@ function startServer(options) {
             try { targetRequest.abort(); } catch (_) { }
         });
 
+        response.on('close', () => {
+            if (!response.writableEnded) {
+                try { targetRequest.abort(); } catch (_) { }
+            }
+        });
+
         request.pipe(targetRequest);
     }
 
     function mitm(hostname, port, clientSocket, initialData) {
+        clientSocket.on('error', () => {
+            try { clientSocket.destroy(); } catch (_) { }
+        });
+
         const hostCert = getValidHostCertificate(hostname);
 
         clientSocket.write(
@@ -533,10 +574,6 @@ function startServer(options) {
             try { clientSocket.destroy(); } catch (_) { }
         });
 
-        clientSocket.on('error', () => {
-            try { clientSocket.destroy(); } catch (_) { }
-        });
-
         if (initialData && initialData.length) {
             clientSocket.unshift(initialData);
         }
@@ -545,7 +582,8 @@ function startServer(options) {
     }
 
     const proxyServer = http.createServer((request, response) => {
-        if (request.url === PING_ROUTE) {
+        const parsedReqUrl = url.parse(request.url || '/');
+        if (parsedReqUrl.pathname === PING_ROUTE) {
             response.writeHead(200, {
                 'content-type': 'text/plain; charset=utf-8',
                 'access-control-allow-origin': '*',
@@ -556,7 +594,11 @@ function startServer(options) {
             return response.end('ok');
         }
 
-        const targetUrl = url.parse(request.url);
+        const targetUrl = parsedReqUrl;
+        if (!targetUrl.hostname) {
+            response.writeHead(400, { 'content-length': '0', 'connection': 'close' });
+            return response.end();
+        }
         if (isBlockedHost(targetUrl.hostname) || isBlockedAdPath(targetUrl.pathname)) {
             response.writeHead(403, { 'content-length': '0', 'connection': 'close' });
             return response.end();
@@ -570,6 +612,9 @@ function startServer(options) {
             headers: request.headers,
             lookup: lookupFn
         }, targetResponse => {
+            targetResponse.on('error', () => {
+                try { response.destroy(); } catch (_) { }
+            });
             response.writeHead(
                 targetResponse.statusCode,
                 targetResponse.headers
@@ -581,13 +626,27 @@ function startServer(options) {
         targetRequest.on('error', () => {
             try { response.destroy(); } catch (_) { }
         });
+        response.on('close', () => {
+            if (!response.writableEnded) {
+                try { targetRequest.abort(); } catch (_) { }
+            }
+        });
         request.pipe(targetRequest);
     });
 
     proxyServer.on('connect', (request, clientSocket, initialData) => {
-        const reqUrl = request.url.split(':');
-        const hostname = reqUrl[0];
-        const port = reqUrl[1] || 443;
+        const rawAuth = String(request.url || '');
+        const ipv6Match = rawAuth.match(/^\[([^\]]+)\]:(\d+)$/);
+        let hostname;
+        let port;
+        if (ipv6Match) {
+            hostname = ipv6Match[1].toLowerCase();
+            port = ipv6Match[2];
+        } else {
+            const lastColon = rawAuth.lastIndexOf(':');
+            hostname = (lastColon !== -1 ? rawAuth.slice(0, lastColon) : rawAuth).toLowerCase();
+            port = (lastColon !== -1 ? rawAuth.slice(lastColon + 1) : '') || 443;
+        }
 
         if (isBlockedHost(hostname)) {
             clientSocket.write('HTTP/1.1 403 Forbidden\r\n\r\n');

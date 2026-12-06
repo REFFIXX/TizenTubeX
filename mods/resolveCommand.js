@@ -1,5 +1,5 @@
-import { configWrite, configRead } from './config.js';
-import { enablePip } from './features/pictureInPicture.js';
+import { configWrite, configRead, configReplaceAll, configReset } from './config.js';
+import { enablePip, cleanupPip } from './features/pictureInPicture.js';
 import modernUI, { optionShow } from './ui/settings.js';
 import { speedSettings } from './ui/speedUI.js';
 import { showToast, buttonItem, showModal, QrCodeRenderer, overlayPanelItemListRenderer, overlayMessageRenderer } from './ui/ytUI.js';
@@ -99,38 +99,53 @@ export function patchResolveCommand() {
                 }
                 if (cmd.setClientSettingEndpoint) {
                     // Command to change client settings. Use TizenTubeX configuration to change settings.
-                    for (const settings of cmd.setClientSettingEndpoint.settingDatas) {
-                        if (!settings.clientSettingEnum.item.includes('_')) {
-                            for (const setting of cmd.setClientSettingEndpoint.settingDatas) {
-                                const valName = Object.keys(setting).find(key => key.includes('Value'));
+                    const settingDatas = cmd.setClientSettingEndpoint.settingDatas;
+                    if (Array.isArray(settingDatas)) {
+                        let handledCustom = false;
+                        for (const setting of settingDatas) {
+                            const item = setting?.clientSettingEnum?.item;
+                            if (!item) continue;
+                            if (!item.includes('_')) {
+                                handledCustom = true;
+                                const valName = Object.keys(setting).find(k => k.includes('Value'));
+                                if (!valName) continue;
                                 const value = valName === 'intValue' ? Number(setting[valName]) : setting[valName];
                                 if (valName === 'arrayValue') {
-                                    const arr = configRead(setting.clientSettingEnum.item);
+                                    const existing = configRead(item);
+                                    const arr = Array.isArray(existing) ? existing.slice() : [];
                                     if (arr.includes(value)) {
                                         arr.splice(arr.indexOf(value), 1);
                                     } else {
                                         arr.push(value);
                                     }
-                                    configWrite(setting.clientSettingEnum.item, arr);
-                                } else configWrite(setting.clientSettingEnum.item, value);
-                            }
-                        } else if (settings.clientSettingEnum.item === 'I18N_LANGUAGE') {
-                            const lang = settings.stringValue;
-                            const date = new Date();
-                            date.setFullYear(date.getFullYear() + 10);
-                            const expires = date.toUTCString();
-                            document.cookie = `PREF=hl=${lang}; expires=${expires}; path=/; domain=.youtube.com`;
-                            document.cookie = `PREF=hl=${lang}; expires=${expires}; path=/`;
-                            try {
-                                if (typeof changeLanguage === 'function') changeLanguage(lang);
-                            } catch (_) {}
-                            resolveCommand({
-                                signalAction: {
-                                    signal: 'RELOAD_PAGE'
+                                    configWrite(item, arr);
+                                } else {
+                                    configWrite(item, value);
                                 }
-                            });
-                            return true;
+                            } else if (item === 'I18N_LANGUAGE') {
+                                const lang = setting.stringValue;
+                                const date = new Date();
+                                date.setFullYear(date.getFullYear() + 10);
+                                const expires = date.toUTCString();
+                                const prefMatch = document.cookie.match(/(?:^|;\s*)PREF=([^;]*)/);
+                                const parts = prefMatch && prefMatch[1]
+                                    ? prefMatch[1].split('&').filter(p => p && !p.startsWith('hl='))
+                                    : [];
+                                parts.push(`hl=${lang}`);
+                                const domainAttr = window.location?.hostname?.endsWith('youtube.com') ? '; domain=.youtube.com' : '';
+                                document.cookie = `PREF=${parts.join('&')}; expires=${expires}; path=/${domainAttr}`;
+                                try {
+                                    if (typeof changeLanguage === 'function') changeLanguage(lang);
+                                } catch (_) {}
+                                resolveCommand({
+                                    signalAction: {
+                                        signal: 'RELOAD_PAGE'
+                                    }
+                                });
+                                return true;
+                            }
                         }
+                        if (handledCustom) return true;
                     }
                 } else if (cmd.customAction) {
                     customAction(cmd.customAction.action, cmd.customAction.parameters);
@@ -249,13 +264,11 @@ export function patchResolveCommand() {
                         }
                     }
                 } else if (cmd?.watchEndpoint?.videoId) {
-                    window.isPipPlaying = false;
+                    cleanupPip();
                     applyRememberedPosition(cmd.watchEndpoint);
                     const ytlrPlayerContainer = document.querySelector('ytlr-player-container');
                     if (ytlrPlayerContainer) ytlrPlayerContainer.style.removeProperty('z-index');
                 }
-
-                if (cmd.customAction) return window._yttv[key].instance.resolveCommand(cmd, _);
 
                 if (cmd.commandExecutorCommand && cmd.commandExecutorCommand.commands) {
                     for (const command of cmd.commandExecutorCommand.commands) {
@@ -302,15 +315,20 @@ function customAction(action, parameters) {
         case 'OPTIONS_SHOW':
             optionShow(parameters, parameters.update);
             break;
-        case 'SKIP':
+        case 'SKIP': {
             const kE = document.createEvent('Event');
             kE.initEvent('keydown', true, true);
             kE.keyCode = 27;
             kE.which = 27;
             document.dispatchEvent(kE);
 
-            document.querySelector('video').currentTime = parameters.time;
+            const skipVideo = document.querySelector('video');
+            const skipTime = Number(parameters?.time);
+            if (skipVideo && Number.isFinite(skipTime)) {
+                skipVideo.currentTime = skipTime;
+            }
             break;
+        }
         case 'TT_SETTINGS_SHOW':
             modernUI();
             break;
@@ -321,28 +339,37 @@ function customAction(action, parameters) {
             configWrite('dontCheckUpdateUntil', parameters);
             break;
         case 'UPDATE_DOWNLOAD':
-            window.h5vcc.tizentube.InstallAppFromURL(parameters);
-            showToast(t('settings.options.updater.downloading.title'), t('settings.options.updater.downloading.subtitle'));
+            if (window.h5vcc?.tizentube?.InstallAppFromURL) {
+                window.h5vcc.tizentube.InstallAppFromURL(parameters);
+                showToast(t('settings.options.updater.downloading.title'), t('settings.options.updater.downloading.subtitle'));
+            }
             break;
-        case 'SET_PLAYER_SPEED':
+        case 'SET_PLAYER_SPEED': {
             const speed = Number(parameters);
-            document.querySelector('video').playbackRate = speed;
+            const speedVideo = document.querySelector('video');
+            if (speedVideo && Number.isFinite(speed) && speed > 0) {
+                speedVideo.playbackRate = speed;
+            }
             break;
+        }
         case 'ENTER_MP':
             enablePip();
             break;
         case 'ENTER_PIP':
-            window.h5vcc.tizentube.EnterPIP();
+            window.h5vcc?.tizentube?.EnterPIP?.();
             break;
         case 'SHOW_TOAST':
             showToast('TizenTubeX', parameters);
             break;
         case 'ADD_TO_QUEUE':
+            if (!window.queuedVideos) window.queuedVideos = { videos: [], lastVideoId: null };
             window.queuedVideos.videos.push(parameters);
             showToast('TizenTubeX', t('toasts.videoAddedToQueue'));
             break;
         case 'CLEAR_QUEUE':
+            if (!window.queuedVideos) window.queuedVideos = { videos: [], lastVideoId: null };
             window.queuedVideos.videos = [];
+            window.queuedVideos.lastVideoId = null;
             showToast('TizenTubeX', t('toasts.videoQueueCleared'));
             break;
         case 'CHECK_FOR_UPDATES':
@@ -363,19 +390,15 @@ function customAction(action, parameters) {
         case 'FEEDBACK_REASON':
             sendFeedbackToken(parameters.token)
                 .then(() => {
-                    resolveCommand({
-                        signalAction: {
-                            signal: 'POPUP_BACK'
-                        }
-                    });
                     showToast('TizenTubeX', t('toasts.feedbackSent'));
                 })
                 .catch(err => console.error('TizenTubeX: failed to send feedback:', err));
             break;
-        case 'SHARE':
+        case 'SHARE': {
             const videoPlayer = document.querySelector('.html5-video-player');
-            const videoData = videoPlayer.getVideoData();
-            const videoId = videoData.video_id;
+            const videoData = videoPlayer?.getVideoData?.();
+            const videoId = videoData?.video_id;
+            if (!videoId) break;
             const shareUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
             const qr = qrcode.qrcode(6, 'H');
@@ -383,7 +406,9 @@ function customAction(action, parameters) {
             qr.make();
 
             const qrDataImgTag = qr.createImgTag(8, 8);
-            const qrDataUrl = qrDataImgTag.match(/src="([^"]+)"/)[1];
+            const qrMatch = qrDataImgTag.match(/src="([^"]+)"/);
+            if (!qrMatch) break;
+            const qrDataUrl = qrMatch[1];
 
             showModal({
                 title: t('player.share.title'),
@@ -392,11 +417,12 @@ function customAction(action, parameters) {
                 QrCodeRenderer(qrDataUrl)
             ]), 'tt-share-modal');
             break;
+        }
         case 'SHOW_GUIDE_BUTTONS':
             showGuideSettings('SHOW_GUIDE_BUTTONS', parameters);
             break;
         case 'RELOAD_GUIDE_OPTIONS':
-            showGuideSettings(parameters.settingType, true);
+            showGuideSettings(parameters.settingType, true, parameters.idx);
             break;
         case 'MOVE_GUIDE_BUTTON':
             showGuideSettings('MOVE_GUIDE_BUTTON', parameters);
@@ -419,6 +445,7 @@ function customAction(action, parameters) {
             showToast(t('toasts.sidebarContentsUpdated.title'), t('toasts.sidebarContentsUpdated.subtitle'));
             break;
         case 'SCREEN_OFF':
+            if (window.screenTurnedOffAt) break;
             window.__ttxHiddenByScreenOff = [];
             for (const child of document.body.children) {
                 const tag = child.tagName.toLowerCase();
@@ -454,14 +481,14 @@ function customAction(action, parameters) {
                 })
                 .then(data => {
                     if (!data || typeof data !== 'object') throw new Error('Invalid backup');
-                    window.localStorage['ytaf-configuration'] = JSON.stringify(data);
+                    configReplaceAll(data);
                     showToast('TizenTubeX', t('toasts.backupRestored'));
                     setTimeout(() => location.reload(), 1200);
                 })
                 .catch(() => showToast('TizenTubeX', t('toasts.backupNotFound')));
             break;
         case 'RESET_SETTINGS':
-            delete window.localStorage['ytaf-configuration'];
+            configReset();
             showToast('TizenTubeX', t('toasts.settingsReset'));
             setTimeout(() => location.reload(), 1200);
             break;

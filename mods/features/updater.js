@@ -43,17 +43,22 @@ function checkForUpdates(showNoUpdateToast) {
                 architecture = window.h5vcc.tizentube.GetArchitecture();
             }
 
+            const assets = Array.isArray(release?.assets) ? release.assets : [];
             if (architecture) {
                 if (architecture === 'arm64-v8a') {
-                    downloadUrl = release.assets.find(asset => asset.name.includes('arm64.apk')).browser_download_url;
+                    downloadUrl = assets.find(asset => asset.name?.includes('arm64.apk'))?.browser_download_url;
                 } else {
-                    downloadUrl = release.assets.find(asset => asset.name.includes('arm.apk')).browser_download_url;
+                    downloadUrl = assets.find(asset => asset.name?.includes('arm.apk'))?.browser_download_url;
                 }
-            } else downloadUrl = release.assets[0].browser_download_url;
+            }
+            if (!downloadUrl) {
+                downloadUrl = (assets.find(asset => asset.name?.endsWith('.wgt')) || assets[0])?.browser_download_url;
+            }
+            if (!downloadUrl) return;
 
             if (latestVersion !== currentAppVersion) {
                 console.info(`New version available: ${latestVersion} (current: ${currentAppVersion})`);
-                const msg = `${t('settings.options.updater.releaseDate', { date: new Date(releaseDate * 1000).toLocaleString() })}\n${release.body}`.replace(/#/g, '').replace(/\*/g, '').trim();
+                const msg = `${t('settings.options.updater.releaseDate', { date: new Date(releaseDate * 1000).toLocaleString() })}\n${release.body || ''}`.replace(/#/g, '').replace(/\*/g, '').trim();
 
                 const buttons = [
                     buttonItem(
@@ -114,7 +119,9 @@ function checkForUpdates(showNoUpdateToast) {
         })
         .catch(error => {
             console.error('Error fetching the latest release:', error);
-            showToast(t('settings.options.updater.checkFailed.title'), t('settings.options.updater.checkFailed.subtitle'), null);
+            if (showNoUpdateToast) {
+                showToast(t('settings.options.updater.checkFailed.title'), t('settings.options.updater.checkFailed.subtitle'), null);
+            }
         });
 }
 

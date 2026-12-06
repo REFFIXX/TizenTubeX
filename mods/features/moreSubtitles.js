@@ -190,10 +190,10 @@ function createSectionTitle(title) {
     };
 }
 
+let patchRetryCount = 0;
+
 // Main function to patch the subtitle menu
 function patchSubtitleMenu() {
-    if (isPatched) return;
-
     const player = document.querySelector('.html5-video-player');
     if (!player) return setTimeout(patchSubtitleMenu, 250);
 
@@ -206,23 +206,20 @@ function patchSubtitleMenu() {
             typeof obj.instance.resolveCommand === "function"
     );
 
-    if (
-        !yttvInstance ||
-        yttvInstance.instance.resolveCommand.isPatchedBySubtitleLocalization
-    ) {
-        if (!yttvInstance) {
-            console.error(
-                "TizenTubeX Subtitle Localization: Could not find resolveCommand instance."
-            );
-        } else {
-            console.log("TizenTubeX Subtitle Localization: Already patched.");
+    if (!yttvInstance) {
+        if (patchRetryCount < 40) {
+            patchRetryCount++;
+            setTimeout(patchSubtitleMenu, 250);
         }
+        return;
+    }
+    if (yttvInstance.instance.resolveCommand.isPatchedBySubtitleLocalization) {
         return;
     }
 
     const originalResolveCommand = yttvInstance.instance.resolveCommand;
 
-    yttvInstance.instance.resolveCommand = function (cmd, _) {
+    const wrappedResolve = function (cmd, _) {
         // Identify the correct command using its uniqueId
         if (
             cmd?.openPopupAction?.uniqueId ===
@@ -238,9 +235,12 @@ function patchSubtitleMenu() {
             }
 
             const items =
-                cmd.openPopupAction.popup.overlaySectionRenderer.overlay
-                    .overlayTwoPanelRenderer.actionPanel.overlayPanelRenderer
-                    .content.overlayPanelItemListRenderer.items;
+                cmd.openPopupAction?.popup?.overlaySectionRenderer?.overlay
+                    ?.overlayTwoPanelRenderer?.actionPanel?.overlayPanelRenderer
+                    ?.content?.overlayPanelItemListRenderer?.items;
+            if (!Array.isArray(items)) {
+                return originalResolveCommand.apply(this, arguments);
+            }
 
             // Get existing languages
             const existingLanguages = getExistingLanguages(items);
@@ -354,7 +354,11 @@ function patchSubtitleMenu() {
         return originalResolveCommand.apply(this, arguments);
     };
 
-    yttvInstance.instance.resolveCommand.isPatchedBySubtitleLocalization = true;
+    wrappedResolve.isPatchedBySubtitleLocalization = true;
+    if (originalResolveCommand.isPatchedByTizenTubeX) {
+        wrappedResolve.isPatchedByTizenTubeX = true;
+    }
+    yttvInstance.instance.resolveCommand = wrappedResolve;
     console.log("TizenTubeX Subtitle Localization: Patch successful!");
     isPatched = true;
 }
@@ -366,6 +370,7 @@ const interval = setInterval(() => {
         clearInterval(interval);
     }
 }, 1000);
+if (typeof interval.unref === 'function') interval.unref();
 
 // Also try to patch when DOM is loaded
 if (document.readyState === "loading") {

@@ -19,7 +19,7 @@ function showToast(title, subtitle, thumbnails) {
     }
 
     if (thumbnails) {
-        toastCmd.openPopupAction.popup.overlayToastRenderer.image.thumbnails = thumbnails;
+        toastCmd.openPopupAction.popup.overlayToastRenderer.image = { thumbnails };
     }
     resolveCommand(toastCmd);
 }
@@ -42,10 +42,11 @@ function OverlayPanelHeaderRenderer(title, subtitle, thumbnails) {
 }
 
 function Modal(header, content, id, update) {
-    const titleSubtitleObj = typeof header === 'string' ? { title: header, subtitle: '' } : header;
-    const overlayPanelHeaderRenderer = header.overlayPanelHeaderRenderer || {
+    const safeHeader = header || '';
+    const titleSubtitleObj = typeof safeHeader === 'string' ? { title: safeHeader, subtitle: '' } : safeHeader;
+    const overlayPanelHeaderRenderer = safeHeader.overlayPanelHeaderRenderer || {
         title: {
-            simpleText: titleSubtitleObj.title
+            simpleText: titleSubtitleObj.title || ''
         }
     };
     const modalCmd = {
@@ -136,13 +137,13 @@ function buttonItem(title, icon, commands) {
         }
     }
 
-    if (title.subtitle) {
+    if (title && title.subtitle) {
         button.compactLinkRenderer.subtitle = {
             simpleText: title.subtitle
         }
     }
 
-    if (icon) {
+    if (icon && icon.icon) {
         button.compactLinkRenderer.icon = {
             iconType: icon.icon,
         }
@@ -189,7 +190,7 @@ function timelyAction(text, icon, command, triggerTimeMs, timeoutMs) {
 }
 
 function longPressData(data) {
-    const isWatchLaterItem = data.watchEndpointData.playlistId === 'WL';
+    const isWatchLaterItem = data?.watchEndpointData?.playlistId === 'WL';
     const watchLaterAction = isWatchLaterItem ? {
         removedVideoId: data.videoId,
         action: 'ACTION_REMOVE_VIDEO_BY_VIDEO_ID'

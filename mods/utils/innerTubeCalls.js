@@ -1,11 +1,20 @@
 import resolveCommand from '../resolveCommand.js';
 
+function getMappings() {
+    if (typeof window === 'undefined' || !window._yttv) return null;
+    return Object.values(window._yttv).find(a => a && a.mappings) || null;
+}
+
 function requestNextAndNavigateChannel(params) {
-    const mappings = Object.values(window._yttv).find(a => a && a.mappings);
-    const CurrentIdentityService = mappings.get('CurrentIdentityService');
-    const KabukiInnerTubeClient = mappings.get('KabukiInnerTubeClient');
-    const videoId = params.tileRenderer ? params.tileRenderer.contentId : params.lockupViewModel.contentId;
-    const paramsValue = params.tileRenderer ? params.tileRenderer.onSelectCommand.watchEndpoint.params : params.lockupViewModel.rendererContext.commandContext.onTap.innertubeCommand.watchEndpoint.params;
+    const mappings = getMappings();
+    const CurrentIdentityService = mappings?.get('CurrentIdentityService');
+    const KabukiInnerTubeClient = mappings?.get('KabukiInnerTubeClient');
+    if (!CurrentIdentityService || !KabukiInnerTubeClient) return;
+    const videoId = params?.tileRenderer ? params.tileRenderer.contentId : params?.lockupViewModel?.contentId;
+    if (!videoId) return;
+    const paramsValue = params?.tileRenderer
+        ? params.tileRenderer.onSelectCommand?.watchEndpoint?.params
+        : params?.lockupViewModel?.rendererContext?.commandContext?.onTap?.innertubeCommand?.watchEndpoint?.params;
     const randomDelay = Math.floor(Math.random() * 2000);
 
     CurrentIdentityService.get().then(identity => {
@@ -49,17 +58,20 @@ function requestNextAndNavigateChannel(params) {
 }
 
 function getGuide() {
-    const mappings = Object.values(window._yttv).find(a => a && a.mappings);
-    const KabukiInnerTubeClient = mappings.get('KabukiInnerTubeClient');
+    return new Promise((resolve, reject) => {
+        const mappings = getMappings();
+        const KabukiInnerTubeClient = mappings?.get('KabukiInnerTubeClient');
+        if (!KabukiInnerTubeClient) {
+            return reject(new Error('KabukiInnerTubeClient unavailable'));
+        }
 
-    const request = {
-        path: '/youtubei/v1/guide'
-    };
+        const request = {
+            path: '/youtubei/v1/guide'
+        };
 
-    return new Promise((resolve, _) => {
         KabukiInnerTubeClient.fetch(request).subscribe((response) => {
-           resolve(response);
-        });
+            resolve(response);
+        }, reject);
     });
 }
 
@@ -81,18 +93,21 @@ function findFeedbackToken(obj) {
 // panel (panelId + params). Fetch the panel and return its feedback tokens in order:
 // [0] = "Not interested", [1] = "Don't recommend channel".
 function getFeedbackPanelTokens(panelId, params) {
-    const mappings = Object.values(window._yttv).find(a => a && a.mappings);
-    const KabukiInnerTubeClient = mappings.get('KabukiInnerTubeClient');
-
-    const request = {
-        path: '/youtubei/v1/get_panel',
-        payload: {
-            panelId,
-            params
-        }
-    };
-
     return new Promise((resolve, reject) => {
+        const mappings = getMappings();
+        const KabukiInnerTubeClient = mappings?.get('KabukiInnerTubeClient');
+        if (!KabukiInnerTubeClient) {
+            return reject(new Error('KabukiInnerTubeClient unavailable'));
+        }
+
+        const request = {
+            path: '/youtubei/v1/get_panel',
+            payload: {
+                panelId,
+                params
+            }
+        };
+
         KabukiInnerTubeClient.fetch(request).subscribe((response) => {
             const listItems = response?.content?.engagementPanelSectionListRenderer?.content?.listViewModel?.listItems;
             if (!Array.isArray(listItems)) {
@@ -112,17 +127,20 @@ function getFeedbackPanelTokens(panelId, params) {
 // The response may contain a followUpDialog with dismissal reasons that should be
 // presented to the user (see markFeedback in resolveCommand.js).
 function sendFeedbackToken(feedbackToken) {
-    const mappings = Object.values(window._yttv).find(a => a && a.mappings);
-    const KabukiInnerTubeClient = mappings.get('KabukiInnerTubeClient');
-
-    const request = {
-        path: '/youtubei/v1/feedback',
-        payload: {
-            feedbackTokens: [feedbackToken]
-        }
-    };
-
     return new Promise((resolve, reject) => {
+        const mappings = getMappings();
+        const KabukiInnerTubeClient = mappings?.get('KabukiInnerTubeClient');
+        if (!KabukiInnerTubeClient) {
+            return reject(new Error('KabukiInnerTubeClient unavailable'));
+        }
+
+        const request = {
+            path: '/youtubei/v1/feedback',
+            payload: {
+                feedbackTokens: [feedbackToken]
+            }
+        };
+
         KabukiInnerTubeClient.fetch(request).subscribe((response) => {
             resolve(response);
         }, reject);

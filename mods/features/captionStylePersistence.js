@@ -74,6 +74,7 @@ class CaptionStyleHandler {
 
     #saveStyle() {
         if (!configRead(CONFIG_KEYS.ENABLED)) return;
+        if (!this.#hasAppliedStyle && configRead(CONFIG_KEYS.STYLE)) return;
 
         const settings = this.#player?.getSubtitlesUserSettings?.();
         if (!settings) return;
@@ -98,6 +99,7 @@ class CaptionStyleHandler {
         if (!savedStyle) return;
         if (!this.#player) {
             console.info(`${LOG_PREFIX} no player, not applying subtitle styles`);
+            return;
         }
 
         const settings = this.#player?.getSubtitlesUserSettings?.();
@@ -122,6 +124,7 @@ class CaptionStyleHandler {
     };
 }
 
-restoreAndRefreshRawKeys();
-
-window.captionStyleHandler = new CaptionStyleHandler();
+if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+    restoreAndRefreshRawKeys();
+    window.captionStyleHandler = new CaptionStyleHandler();
+}

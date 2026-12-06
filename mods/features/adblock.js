@@ -27,6 +27,14 @@ function drainDeArrowQueue() {
   while (deArrowActiveCount < DEARROW_MAX_CONCURRENT && deArrowQueue.length > 0) {
     const job = deArrowQueue.shift();
     deArrowActiveCount++;
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      deArrowActiveCount--;
+      deArrowInFlight.delete(job.videoID);
+      drainDeArrowQueue();
+    };
     fetch(`https://sponsor.ajay.app/api/branding?videoID=${job.videoID}`)
       .then(res => (res.ok ? res.json() : null))
       .then(data => {
@@ -37,6 +45,7 @@ function drainDeArrowQueue() {
         }
         deArrowCache.set(job.videoID, { value, ts: Date.now() });
         job.resolve(value);
+        finish();
       })
       .catch(() => {
         if (deArrowCache.size >= DEARROW_CACHE_MAX) {
@@ -45,11 +54,7 @@ function drainDeArrowQueue() {
         }
         deArrowCache.set(job.videoID, { value: null, ts: Date.now() });
         job.resolve(null);
-      })
-      .finally(() => {
-        deArrowActiveCount--;
-        deArrowInFlight.delete(job.videoID);
-        drainDeArrowQueue();
+        finish();
       });
   }
 }
@@ -208,7 +213,12 @@ function stripPlayerAds(target, adBlockEnabled, blockUpsells, preferredCodec) {
     }
 
     if (preferredCodec && preferredCodec !== 'any') {
-      const codecVideos = videoFormats.filter(fmt => fmt.mimeType && fmt.mimeType.includes(preferredCodec));
+      const codecVideos = videoFormats.filter(fmt => {
+        const mime = fmt?.mimeType;
+        if (!mime) return false;
+        if (preferredCodec === 'vp9') return /vp0?9/i.test(mime);
+        return mime.toLowerCase().includes(preferredCodec.toLowerCase());
+      });
       if (codecVideos.length > 0) {
         const priority = configRead('videoQualityPriority') || 'resolution';
         if (priority === 'codec') {
@@ -476,9 +486,11 @@ export function transformYouTubeJson(r) {
 
         if (configRead('sortSubscriptionsByAlphabet')) {
           section.tabs.sort((a, b) => {
-            if (a.tabRenderer.selected && !b.tabRenderer.selected) return -1;
-            if (!a.tabRenderer.selected && b.tabRenderer.selected) return 1;
-            return (a.tabRenderer.title || '').localeCompare(b.tabRenderer.title || '');
+            const aSel = Boolean(a?.tabRenderer?.selected);
+            const bSel = Boolean(b?.tabRenderer?.selected);
+            if (aSel && !bSel) return -1;
+            if (!aSel && bSel) return 1;
+            return (a?.tabRenderer?.title || '').localeCompare(b?.tabRenderer?.title || '');
           });
         }
 
@@ -545,42 +557,48 @@ export function transformYouTubeJson(r) {
         r.playerOverlays.playerOverlayRenderer.timelyActionRenderers = [];
       }
 
-      if (configRead('sponsorBlockManualSkips').length > 0) {
+      const sbEnabled = configRead('enableSponsorBlock');
+      const sbVideoId = window?.sponsorblock?.videoID;
+      const respVideoId = r?.currentVideoEndpoint?.watchEndpoint?.videoId;
+      const sbMatchesVideo = Boolean(window?.sponsorblock?.segments) && (!respVideoId || !sbVideoId || sbVideoId === respVideoId);
+
+      if (sbEnabled && sbMatchesVideo && configRead('sponsorBlockManualSkips').length > 0) {
         const manualSkippedSegments = configRead('sponsorBlockManualSkips');
-        if (window?.sponsorblock?.segments) {
-          for (const segment of window.sponsorblock.segments) {
-            if (manualSkippedSegments.includes(segment.category)) {
-              const alreadyAdded = r.playerOverlays.playerOverlayRenderer.timelyActionRenderers.some(existing =>
-                existing?.timelyActionRenderer?.actionButtons?.[0]?.buttonRenderer?.command?.showEngagementPanelEndpoint?.customAction?.action === 'SKIP' &&
-                existing?.timelyActionRenderer?.actionButtons?.[0]?.buttonRenderer?.command?.showEngagementPanelEndpoint?.customAction?.parameters?.time === segment.segment[1]
-              );
-              if (alreadyAdded) continue;
-              const timelyActionData = timelyAction(
-                t('sponsorblock.toasts.skip', { segment: t(`sponsorblock.segments.${segment.category}`) }),
-                'SKIP_NEXT',
-                {
-                  clickTrackingParams: null,
-                  showEngagementPanelEndpoint: {
-                    customAction: {
-                      action: 'SKIP',
-                      parameters: {
-                        time: segment.segment[1]
-                      }
+        const activeCategories = window.sponsorblock.skippableCategories || [];
+        for (const segment of window.sponsorblock.segments) {
+          if (manualSkippedSegments.includes(segment.category) && activeCategories.includes(segment.category)) {
+            const alreadyAdded = r.playerOverlays.playerOverlayRenderer.timelyActionRenderers.some(existing =>
+              existing?.timelyActionRenderer?.actionButtons?.[0]?.buttonRenderer?.command?.showEngagementPanelEndpoint?.customAction?.action === 'SKIP' &&
+              existing?.timelyActionRenderer?.actionButtons?.[0]?.buttonRenderer?.command?.showEngagementPanelEndpoint?.customAction?.parameters?.time === segment.segment[1]
+            );
+            if (alreadyAdded) continue;
+            const timelyActionData = timelyAction(
+              t('sponsorblock.toasts.skip', { segment: t(`sponsorblock.segments.${segment.category}`) }),
+              'SKIP_NEXT',
+              {
+                clickTrackingParams: null,
+                showEngagementPanelEndpoint: {
+                  customAction: {
+                    action: 'SKIP',
+                    parameters: {
+                      time: segment.segment[1]
                     }
                   }
-                },
-                segment.segment[0] * 1000,
-                segment.segment[1] * 1000 - segment.segment[0] * 1000
-              );
-              r.playerOverlays.playerOverlayRenderer.timelyActionRenderers.push(timelyActionData);
-            }
+                }
+              },
+              segment.segment[0] * 1000,
+              segment.segment[1] * 1000 - segment.segment[0] * 1000
+            );
+            r.playerOverlays.playerOverlayRenderer.timelyActionRenderers.push(timelyActionData);
           }
         }
       }
     }
 
-    if (r?.transportControls?.transportControlsRenderer?.promotedActions && configRead('enableSponsorBlockHighlight')) {
-      if (window?.sponsorblock?.segments) {
+    if (r?.transportControls?.transportControlsRenderer?.promotedActions && configRead('enableSponsorBlock') && configRead('enableSponsorBlockHighlight')) {
+      const sbVid = window?.sponsorblock?.videoID;
+      const resVid = r?.currentVideoEndpoint?.watchEndpoint?.videoId;
+      if (window?.sponsorblock?.segments && (!resVid || !sbVid || sbVid === resVid)) {
         const category = window.sponsorblock.segments.find(seg => seg.category === 'poi_highlight');
         const alreadyHasHighlight = r.transportControls.transportControlsRenderer.promotedActions.some(
           a => a?.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPONSORBLOCK_HIGHLIGHT'
@@ -867,7 +885,7 @@ function deArrowify(items) {
 
       if (replaceThumbnails && Array.isArray(data.thumbnails) && data.thumbnails.length > 0) {
         const mostVotedThumbnail = data.thumbnails.reduce((max, thumbnail) => (max.votes > thumbnail.votes ? max : thumbnail));
-        if (mostVotedThumbnail?.timestamp !== undefined) {
+        if (typeof mostVotedThumbnail?.timestamp === 'number' && !mostVotedThumbnail.original) {
           const thumbObj = {
             url: `https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=${videoID}&time=${mostVotedThumbnail.timestamp}`,
             width: 1280,
@@ -989,7 +1007,7 @@ function addLongPress(items) {
       videoId: slimItem?.tileRenderer?.contentId || slimItem?.lockupViewModel?.contentId,
       thumbnails: slimItem?.tileRenderer?.header?.tileHeaderRenderer?.thumbnail?.thumbnails || slimItem?.lockupViewModel?.contentImage?.thumbnailViewModel?.image?.sources,
       title: slimItem?.tileRenderer?.metadata?.tileMetadataRenderer?.title?.simpleText || slimItem?.lockupViewModel?.metadata?.lockupMetadataViewModel?.title?.content,
-      subtitle: subtitle.length && subtitle.length > 0 ? subtitle : subtitle.runs ? subtitle.runs[0].text : subtitle.simpleText,
+      subtitle: subtitle.length && subtitle.length > 0 ? subtitle : subtitle.runs ? (subtitle.runs[0]?.text || '') : (subtitle.simpleText || ''),
       watchEndpointData: shallowCopyCommand(slimItem?.tileRenderer?.onSelectCommand?.watchEndpoint || slimItem?.lockupViewModel?.rendererContext?.commandContext?.onTap?.innertubeCommand?.watchEndpoint),
       item: slimItem
     });
@@ -1069,7 +1087,7 @@ function hideVideo(items) {
     if (!progressBar) return true;
 
     const percentWatched = (progressBar?.percentDurationWatched || progressBar?.startPercent || 0);
-    return percentWatched <= threshold;
+    return threshold === 0 ? percentWatched === 0 : percentWatched < threshold;
   });
 }
 
