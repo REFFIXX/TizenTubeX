@@ -10,7 +10,7 @@ The app is in the [Tizen Community Packages](https://github.com/Apps2Samsung/tiz
 
 1. On the TV, open **Apps** and enter `12345`.
 2. Turn **Developer mode** on, set **Host PC IP** to your computer's address, press **OK**, then restart the TV.
-3. Open Apps2Samsung, select the TV, and install **TizenTubeX**.
+3. Open Apps2Samsung, select the TV, search for **TizenTube**, and open it. In the next window, select **TizenTubeX** and press Install.
 
 The catalog entry is `TizenTubeXCobalt.wgt`, published there as `TizenTubeX.wgt`. Tizen 6 and 7 need nothing else.
 

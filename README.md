@@ -22,11 +22,11 @@
 
 ## Install
 
-TizenTubeX is in the [Tizen Community Packages](https://github.com/Apps2Samsung/tizen-community-packages) catalog that [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) installs from. Search for **TizenTubeX** and press Install. You do not need to download a `.wgt` first.
+TizenTubeX is in the [Tizen Community Packages](https://github.com/Apps2Samsung/tizen-community-packages) catalog that [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) installs from. Search for **TizenTube**, select it, then choose **TizenTubeX** in the window that opens. You do not need to download a `.wgt` first.
 
 1. On the TV, open **Apps** and enter `12345`.
 2. Turn **Developer mode** on, set **Host PC IP** to your computer's address, press **OK**, then restart the TV.
-3. Open Apps2Samsung, select the TV, and install **TizenTubeX** from the community catalog.
+3. Open Apps2Samsung, select the TV, search for **TizenTube**, and open it. In the next window, select **TizenTubeX** and press Install.
 
 The catalog package is the Cobalt app. It installs beside stock YouTube as `ttx2K8m4R9.TizenTubeX` and starts its own proxy when you open it.
 
