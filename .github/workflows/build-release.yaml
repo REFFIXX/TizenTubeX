@@ -4,6 +4,10 @@ on:
   push:
     tags:
       - 'v*.*.*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -15,9 +19,10 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      - name: Fetch tags (safety)
-        run: |
-          git fetch --tags --force --prune
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
       - name: Determine release tag
         id: version
@@ -48,78 +53,14 @@ jobs:
             echo "IS_PRERELEASE=false" >> $GITHUB_ENV
           fi
 
-      - name: Build mods userscript
-        working-directory: mods
-        run: |
-          npm install
-          npm run build
-
-      - name: Install modules, transpile service and build service for DIAL
-        working-directory: service
-        run: |
-          npm install
-          npx rollup -c rollup.config.js
-
-      - name: Install modules, transpile service and build standalone service
-        working-directory: standalone/service
-        run: |
-          npm install
-          npm install -g @vercel/ncc https://github.com/reisxd/tizen.js/tarball/main
-          npm run build
-          cp ../../dist/userScript.js dist/userScript.js
-          cp ../../dist/service.js dist/dial-service.js
-
-      - name: Prepare Tizen Certificate
-        run: |
-          echo "${{ secrets.TIZEN_AUTHOR_KEY }}" | base64 -d > "${GITHUB_WORKSPACE}/TizenTube-author.p12"
-
-      - name: Build TizenTubeX Cobalt
-        working-directory: standalone
-        run: |
-          mkdir -p release
-          tizenjs build . -t wgt -o release/TizenTubeXCobalt.wgt --author "${GITHUB_WORKSPACE}/TizenTube-author.p12" --authorPwd '${{ secrets.TIZEN_AUTHOR_KEY_PW }}' -p public --ignore node_modules,/.*\.wgt$/,/userwidget/,/release/,/starter/
-          if [ "${IS_PRERELEASE:-false}" = "true" ]; then
-            cp release/TizenTubeXCobalt.wgt release/latestbeta.wgt
-          else
-            cp release/TizenTubeXCobalt.wgt release/latest.wgt
-          fi
-
-      - name: Build TizenTubeX Starter
-        working-directory: standalone
-        run: |
-          mkdir -p starter/service/dist
-          cp service/dist/index.js starter/service/dist/index.js
-          cp service/dist/userScript.js starter/service/dist/userScript.js
-          cp service/dist/dial-service.js starter/service/dist/dial-service.js
-          cp icon.png starter/icon.png
-          cd starter
-          tizenjs build . -t wgt -o ../release/TizenTubeXStarter.wgt --author "${GITHUB_WORKSPACE}/TizenTube-author.p12" --authorPwd '${{ secrets.TIZEN_AUTHOR_KEY_PW }}' -p public --ignore node_modules,/.*\.wgt$/
-
-      - name: Change config.xml to use http://tizentube:8201 as the proxy server for Cobalt
-        working-directory: standalone/service
-        run: |
-          node build-service.js set-cobalt-proxy
-
-      - name: Build TizenTubeX Cobalt with custom proxy address
-        working-directory: standalone
-        run: |
-          tizenjs build . -t wgt -o release/TizenTubeXCobaltCustomProxy.wgt --author "${GITHUB_WORKSPACE}/TizenTube-author.p12" --authorPwd '${{ secrets.TIZEN_AUTHOR_KEY_PW }}' -p public --ignore node_modules,/.*\.wgt$/,/userwidget/,/release/,/starter/
-
-      - name: Remove Cobalt flags from config.xml for Old Tizen build
-        working-directory: standalone/service
-        run: |
-          node build-service.js remove-cobalt-flags
-
-      - name: Build TizenTubeX For Old Tizen (without Cobalt)
-        working-directory: standalone
-        run: |
-          tizenjs build . -t wgt -o release/TizenTubeXOld.wgt --author "${GITHUB_WORKSPACE}/TizenTube-author.p12" --authorPwd '${{ secrets.TIZEN_AUTHOR_KEY_PW }}' -p public --ignore node_modules,/.*\.wgt$/,/userwidget/,/release/,/starter/
+      - name: Build widget packages
+        run: node scripts/build-wgt.js
 
       - name: Upload TizenTubeX package artifacts
         uses: actions/upload-artifact@v4
         with:
           name: app-${{ github.sha }}
-          path: standalone/release/*
+          path: release/*.wgt
 
       - name: Release TizenTubeX Build Results
         uses: softprops/action-gh-release@v1
@@ -127,5 +68,4 @@ jobs:
           tag_name: ${{ env.RELEASE_VERSION }}
           target_commitish: ${{ github.sha }}
           prerelease: ${{ env.IS_PRERELEASE == 'true' }}
-          files: |
-            standalone/release/*
+          files: release/*.wgt
