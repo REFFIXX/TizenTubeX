@@ -30,10 +30,21 @@ TizenTubeX is in the [Tizen Community Packages](https://github.com/Apps2Samsung/
 
 The catalog package is the Cobalt app. It installs beside stock YouTube as `ttx2K8m4R9.TizenTubeX` and starts its own proxy when you open it.
 
-| TV | What to install |
-|---|---|
-| **Tizen 6 and 7** | The catalog app only. |
-| **Tizen 8, 9, and 10** | The catalog app first. If it stops on a network or startup error, also install [`TizenTubeXStarter.wgt`](https://github.com/REFFIXX/TizenTubeX/releases/latest) and open **TizenTubeX Starter** once. The starter is not in the community bundle. |
+<table>
+  <thead>
+    <tr><th align="left">TV</th><th align="left">What to install</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td nowrap><strong>Tizen 6 and 7</strong></td>
+      <td nowrap>The catalog app only.</td>
+    </tr>
+    <tr>
+      <td nowrap><strong>Tizen 8, 9, and 10</strong></td>
+      <td nowrap>The catalog app, plus <a href="https://github.com/REFFIXX/TizenTubeX/releases/latest">TizenTubeX Starter</a> if Cobalt does not open.</td>
+    </tr>
+  </tbody>
+</table>
 
 ### Install a file yourself
 
@@ -48,14 +59,37 @@ If the TV rejects the starter, turn on **Force Samsung Certificate** and **Partn
 
 ## Features
 
-| | |
-|---|---|
-| **Ads** | Blocks ads and Premium upsells in the network path and in Home, Home Refresh, Subscriptions, Search, Watch Next, and Shorts. This stays separate from SponsorBlock. |
-| **SponsorBlock** | Skips sponsors, intros, outros, interactions, self-promo, and fillers, or jumps to the highlight. |
-| **Picture** | Plays through Samsung's Cobalt decoder. You can prefer a codec (`AV1`, `VP9`, `AVC1`), keep resolution ahead of codec, allow HDR, and prefer 5.1 audio. |
-| **Interface** | Stock YouTube TV look, the **Who's watching?** screen, QR sign-in, and an optional Monokai Pro theme. |
-| **Remote** | Hold OK for faster playback, number keys to jump through a video, resume, a playback HUD, Return YouTube Dislike, and screensaver suppression. |
-| **Cold boot** | A Tizen 6 TV whose clock is still in 1970 can still reach YouTube. Certificates stay valid, DNS falls back if a lookup hangs, and settings can be backed up on the TV. |
+<table>
+  <thead>
+    <tr><th align="left">Feature</th><th align="left">What you get</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td nowrap><strong>Ads</strong></td>
+      <td nowrap>No ads or Premium upsells on Home, Search, Subscriptions, or playback.</td>
+    </tr>
+    <tr>
+      <td nowrap><strong>SponsorBlock</strong></td>
+      <td nowrap>Skips sponsors, intros, outros, and fillers, or jumps to the highlight.</td>
+    </tr>
+    <tr>
+      <td nowrap><strong>Picture</strong></td>
+      <td nowrap>Hardware 4K HDR, with codec, resolution, HDR, and 5.1 choices.</td>
+    </tr>
+    <tr>
+      <td nowrap><strong>Interface</strong></td>
+      <td nowrap>YouTube TV layout, Who's watching, QR sign-in, and a Monokai theme.</td>
+    </tr>
+    <tr>
+      <td nowrap><strong>Remote</strong></td>
+      <td nowrap>Hold OK for speed, 0–9 to jump, resume, dislikes, and no screensaver.</td>
+    </tr>
+    <tr>
+      <td nowrap><strong>Cold boot</strong></td>
+      <td nowrap>YouTube still opens when the TV clock is sitting in 1970.</td>
+    </tr>
+  </tbody>
+</table>
 
 ---
 
