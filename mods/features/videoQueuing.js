@@ -15,9 +15,19 @@ function getWatchEndpoint(element) {
         : element?.lockupViewModel?.rendererContext?.commandContext?.onTap?.innertubeCommand;
 }
 
+export function queuedPlaybackSignal(isEnded, isPlaying) {
+    if (isEnded) return 'advance';
+    if (isPlaying) return 'cancel';
+    return 'wait';
+}
+
 function addListener() {
     const videoPlayer = document.querySelector('.html5-video-player');
-    if (!videoPlayer) return setTimeout(addListener, 250);
+    if (!videoPlayer) {
+        const timer = setTimeout(addListener, 250);
+        if (timer && typeof timer.unref === 'function') timer.unref();
+        return;
+    }
 
     let nextVideoTimeout = null;
     const scheduleNext = (endpoint) => {
@@ -41,6 +51,19 @@ function addListener() {
         const videoData = videoPlayer.getVideoData?.();
         if (!playerStateObject || !videoData || window.queuedVideos.videos.length === 0) {
             clearScheduled();
+            return;
+        }
+
+        const signal = queuedPlaybackSignal(Boolean(playerStateObject.isEnded), Boolean(playerStateObject.isPlaying));
+        if (signal === 'wait') return;
+
+        if (signal === 'cancel') {
+            clearScheduled();
+            const container = document.getElementById('container');
+            if (container) container.style.setProperty('opacity', '1', 'important');
+            if (window.queuedVideos.videos.find(v => getVideoId(v) === videoData.video_id)) {
+                window.queuedVideos.lastVideoId = videoData.video_id;
+            }
             return;
         }
 
@@ -73,15 +96,6 @@ function addListener() {
             } else {
                 const element = window.queuedVideos.videos[0];
                 scheduleNext(getWatchEndpoint(element));
-            }
-        } else {
-            clearScheduled();
-            if (playerStateObject.isPlaying) {
-                const container = document.getElementById('container');
-                if (container) container.style.setProperty('opacity', '1', 'important');
-                if (window.queuedVideos.videos.find(v => getVideoId(v) === videoData.video_id)) {
-                    window.queuedVideos.lastVideoId = videoData.video_id;
-                }
             }
         }
     });

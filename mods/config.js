@@ -138,8 +138,14 @@ export function configWrite(key, value) {
   configChangeEmitter.dispatchEvent(new CustomEvent('configChange', { detail: { key, value } }));
 }
 
-export function configReplaceAll(data) {
+function lockWritesUntilReload() {
   isResettingOrRestoring = true;
+  const timer = setTimeout(() => { isResettingOrRestoring = false; }, 2000);
+  if (timer && typeof timer.unref === 'function') timer.unref();
+}
+
+export function configReplaceAll(data) {
+  lockWritesUntilReload();
   localConfig = Object.assign({}, defaultConfig, data && typeof data === 'object' ? data : {});
   try {
     window.localStorage[CONFIG_KEY] = JSON.stringify(localConfig);
@@ -149,7 +155,7 @@ export function configReplaceAll(data) {
 }
 
 export function configReset() {
-  isResettingOrRestoring = true;
+  lockWritesUntilReload();
   localConfig = Object.assign({}, defaultConfig);
   try {
     delete window.localStorage[CONFIG_KEY];

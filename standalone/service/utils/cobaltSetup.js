@@ -1,4 +1,5 @@
 const { writeFileSync, readFileSync, existsSync, statSync, mkdirSync, readdirSync, renameSync, unlinkSync } = require('fs');
+const { positiveSerialHex } = require('./cobaltProxyServer.js');
 const { pki, md, asn1 } = require('node-forge');
 const { createHash } = require('crypto');
 const { join } = require('path');
@@ -71,7 +72,7 @@ function createX509Certificate() {
             maxSafeEpoch
         );
         caCert.publicKey = keys.publicKey;
-        caCert.serialNumber = Math.max(1, Math.floor(nowMs)).toString(16);
+        caCert.serialNumber = positiveSerialHex(nowMs);
         caCert.validity.notBefore = new Date(notBeforeMs);
         caCert.validity.notAfter = new Date(notAfterMs);
 

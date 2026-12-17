@@ -83,6 +83,23 @@ function isCertificateValidAt(meta, nowMs) {
     return true;
 }
 
+function positiveSerialHex(nowMs) {
+    let hex = Math.max(1, Math.floor(Number(nowMs) || 1)).toString(16);
+    if (hex.length % 2 === 1) hex = '0' + hex;
+    if (parseInt(hex.slice(0, 2), 16) >= 0x80) hex = '00' + hex;
+    return hex;
+}
+
+function isMemoryCertUsable(meta, nowMs) {
+    if (!meta || !meta.key || !meta.cert) return false;
+    const notBefore = Number(meta.notBefore);
+    const notAfter = Number(meta.notAfter !== undefined ? meta.notAfter : meta.expiresAt);
+    if (!isFinite(notBefore) || !isFinite(notAfter)) return false;
+    if (nowMs < notBefore || nowMs >= notAfter) return false;
+    if (nowMs >= MIN_VALID_EPOCH && notBefore < MIN_VALID_EPOCH) return false;
+    return true;
+}
+
 function createHostCertificate(hostname, caCertificate, caPrivateKey, nowMs) {
     const issueNow = nowMs !== undefined ? nowMs : Date.now();
     const keys = forge.pki.rsa.generateKeyPair(2048);
@@ -92,7 +109,7 @@ function createHostCertificate(hostname, caCertificate, caPrivateKey, nowMs) {
     const notAfterMs = issueNow + 397 * 24 * 60 * 60 * 1000;
 
     certificate.publicKey = keys.publicKey;
-    certificate.serialNumber = Math.max(1, Math.floor(issueNow)).toString(16);
+    certificate.serialNumber = positiveSerialHex(issueNow);
     certificate.validity.notBefore = new Date(notBeforeMs);
     certificate.validity.notAfter = new Date(notAfterMs);
 
@@ -243,7 +260,7 @@ function startServer(options) {
     function getValidHostCertificate(hostname) {
         const currentNow = nowFn();
         const memCached = memoryCerts[hostname];
-        if (isCertificateValidAt(memCached, currentNow) && memCached.caFingerprint === caFingerprint) {
+        if (memCached && memCached.caFingerprint === caFingerprint && isMemoryCertUsable(memCached, currentNow)) {
             return { key: memCached.key, cert: memCached.cert };
         }
 
@@ -262,8 +279,10 @@ function startServer(options) {
 
         const generated = createHostCertificate(hostname, caCertificate, caPrivateKey, currentNow);
         generated.caFingerprint = caFingerprint;
-        if (currentNow >= MIN_VALID_EPOCH) {
+        if (isMemoryCertUsable(generated, currentNow)) {
             memoryCerts[hostname] = generated;
+        }
+        if (isCertificateValidAt(generated, currentNow)) {
             try {
                 fs.writeFileSync(cachePath, JSON.stringify(generated));
             } catch (_) { }
@@ -437,6 +456,8 @@ function startServer(options) {
             ? stripConditionalRequestHeaders(request.headers)
             : Object.assign({}, request.headers);
 
+        const allowDateSkew = nowFn() < MIN_VALID_EPOCH;
+        const useCustomHttps = upstreamHttpsModule === https;
         const targetRequest = upstreamHttpsModule.request({
             hostname,
             port,
@@ -446,7 +467,7 @@ function startServer(options) {
             servername: hostname,
             lookup: lookupFn,
             agent: keepAliveHttpsAgent,
-            rejectUnauthorized: true,
+            rejectUnauthorized: useCustomHttps ? true : !allowDateSkew,
             maxHeaderSize: 1024 * 1024
         }, targetResponse => {
             targetResponse.on('error', () => {
@@ -527,6 +548,31 @@ function startServer(options) {
                 });
             });
         });
+
+        if (!useCustomHttps && allowDateSkew) {
+            targetRequest.on('socket', (socket) => {
+                if (!socket || socket.__ttxTlsGuard) return;
+                socket.__ttxTlsGuard = true;
+                const verify = () => {
+                    let peer = null;
+                    try {
+                        peer = typeof socket.getPeerCertificate === 'function' ? socket.getPeerCertificate() : null;
+                    } catch (_) {}
+                    if (https.acceptUpstreamTls(socket.authorized, socket.authorizationError, hostname, peer, nowFn())) {
+                        return;
+                    }
+                    const reason = socket.authorizationError;
+                    const message = (reason && reason.message) || (typeof reason === 'string' ? reason : '') || 'TLS authorization failed';
+                    const err = new Error(message);
+                    try { socket.destroy(err); } catch (_) {}
+                    try {
+                        if (typeof targetRequest.destroy === 'function') targetRequest.destroy(err);
+                        else if (typeof targetRequest.abort === 'function') targetRequest.abort();
+                    } catch (_) {}
+                };
+                socket.on('secureConnect', verify);
+            });
+        }
 
         targetRequest.on('error', () => {
             try { response.destroy(); } catch (_) { }
@@ -708,6 +754,8 @@ startServer.stripConditionalRequestHeaders = stripConditionalRequestHeaders;
 startServer.injectUserScriptTag = injectUserScriptTag;
 startServer.isCertificateValidAt = isCertificateValidAt;
 startServer.createHostCertificate = createHostCertificate;
+startServer.positiveSerialHex = positiveSerialHex;
+startServer.acceptUpstreamTls = https.acceptUpstreamTls;
 startServer.MIN_VALID_EPOCH = MIN_VALID_EPOCH;
 startServer.USERSCRIPT_ROUTE = USERSCRIPT_ROUTE;
 startServer.PING_ROUTE = PING_ROUTE;

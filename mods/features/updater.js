@@ -16,6 +16,28 @@ const updateTimer = setTimeout(() => {
 }, 2500);
 if (updateTimer && typeof updateTimer.unref === 'function') updateTimer.unref();
 
+export function selectTizenUpdateUrl(assets) {
+    const list = Array.isArray(assets) ? assets : [];
+    const wgt = list.find(asset => typeof asset?.name === 'string'
+        && asset.name.toLowerCase().endsWith('.wgt')
+        && asset.browser_download_url);
+    return wgt ? wgt.browser_download_url : null;
+}
+
+export function isNewerRelease(current, latest) {
+    const parse = (value) => String(value || '').trim().replace(/^v/i, '').split('.').map(part => parseInt(part, 10) || 0);
+    const currentParts = parse(current);
+    const latestParts = parse(latest);
+    const length = Math.max(currentParts.length, latestParts.length);
+    for (let i = 0; i < length; i++) {
+        const currentPart = currentParts[i] || 0;
+        const latestPart = latestParts[i] || 0;
+        if (latestPart > currentPart) return true;
+        if (latestPart < currentPart) return false;
+    }
+    return false;
+}
+
 function getLatestRelease() {
     return fetch('https://api.github.com/repos/REFFIXX/TizenTubeX/releases/latest')
         .then(response => {
@@ -33,30 +55,12 @@ function checkForUpdates(showNoUpdateToast) {
 
     getLatestRelease()
         .then(release => {
-            const latestVersion = release.tag_name.replace('v', '');
+            const latestVersion = release.tag_name || '';
             const releaseDate = new Date(release.published_at).getTime() / 1000;
-
-            let architecture;
-            let downloadUrl;
-
-            if (window.h5vcc.tizentube.GetArchitecture) {
-                architecture = window.h5vcc.tizentube.GetArchitecture();
-            }
-
-            const assets = Array.isArray(release?.assets) ? release.assets : [];
-            if (architecture) {
-                if (architecture === 'arm64-v8a') {
-                    downloadUrl = assets.find(asset => asset.name?.includes('arm64.apk'))?.browser_download_url;
-                } else {
-                    downloadUrl = assets.find(asset => asset.name?.includes('arm.apk'))?.browser_download_url;
-                }
-            }
-            if (!downloadUrl) {
-                downloadUrl = (assets.find(asset => asset.name?.endsWith('.wgt')) || assets[0])?.browser_download_url;
-            }
+            const downloadUrl = selectTizenUpdateUrl(release?.assets);
             if (!downloadUrl) return;
 
-            if (latestVersion !== currentAppVersion) {
+            if (isNewerRelease(currentAppVersion, latestVersion)) {
                 console.info(`New version available: ${latestVersion} (current: ${currentAppVersion})`);
                 const msg = `${t('settings.options.updater.releaseDate', { date: new Date(releaseDate * 1000).toLocaleString() })}\n${release.body || ''}`.replace(/#/g, '').replace(/\*/g, '').trim();
 

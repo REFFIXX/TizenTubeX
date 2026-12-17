@@ -23,6 +23,14 @@ function parseQualityEntry(entry) {
     return { entry, height, fps, isHDR };
 }
 
+export function shouldLockChosenQuality(preference, height, attempt, maxAttempts = MAX_APPLY_RETRIES) {
+    if (attempt >= maxAttempts) return true;
+    if (preference === 'best') return height >= 2160;
+    const target = parseInt(String(preference), 10) || 0;
+    if (!target) return true;
+    return height >= target;
+}
+
 export function selectBestQuality(availableQualities, preference) {
     if (!Array.isArray(availableQualities) || availableQualities.length === 0) {
         return null;
@@ -135,7 +143,17 @@ class PreferredQualityHandler {
 
             this.#player.setPlaybackQualityRange?.(quality, quality);
             this.#player.setPlaybackQuality?.(quality);
-            this.#hasAppliedQuality = true;
+            const chosen = availableQualities.find(entry => entry?.quality === quality);
+            const heightMatch = String(chosen?.qualityLabel || '').match(/(\d{3,4})p/i);
+            const height = heightMatch ? parseInt(heightMatch[1], 10) : 0;
+            if (shouldLockChosenQuality(preferredQuality, height, this.#retryCount)) {
+                this.#hasAppliedQuality = true;
+            } else if (this.#retryCount < MAX_APPLY_RETRIES) {
+                this.#retryCount++;
+                this.#retryTimeout = setTimeout(() => this.#applyQuality(), APPLY_RETRY_MS);
+            } else {
+                this.#hasAppliedQuality = true;
+            }
         } catch (e) {
             console.warn('[PreferredQuality] Failed to apply quality:', e);
         }

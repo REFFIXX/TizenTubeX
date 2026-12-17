@@ -17,11 +17,13 @@ export function createScreensaverController(getWebApis, isEnabledFn) {
         };
 
         try {
+            let failed = false;
             appcommon.setScreenSaver(
                 shouldDisable ? states.SCREEN_SAVER_OFF : states.SCREEN_SAVER_ON,
                 () => { lastDisabled = shouldDisable; },
-                () => { lastDisabled = null; }
+                () => { failed = true; lastDisabled = null; }
             );
+            if (failed) return false;
             lastDisabled = shouldDisable;
             return true;
         } catch (_) {
@@ -51,8 +53,10 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
     onPlayer((player) => {
         player.addEventListener('onStateChange', () => {
+            const hash = typeof location !== 'undefined' ? location.hash : '';
+            const onWatch = hash.includes('/watch') && !hash.includes('/shorts');
             const state = player.getPlayerStateObject?.();
-            controller.onPlaybackState(Boolean(state?.isPlaying));
+            controller.onPlaybackState(Boolean(onWatch && state?.isPlaying));
         });
     });
 

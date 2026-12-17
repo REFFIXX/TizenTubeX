@@ -5,6 +5,42 @@ var tls = require("tls");
 var stream = require("stream");
 var util = require("util");
 
+var MIN_VALID_EPOCH = Date.UTC(2024, 0, 1);
+
+function tlsErrorText(authorizationError) {
+    if (!authorizationError) return "";
+    if (typeof authorizationError === "string") return authorizationError;
+    return String(authorizationError.code || "") + " " + String(authorizationError.message || "");
+}
+
+function isDateOnlyTlsError(authorizationError) {
+    var text = tlsErrorText(authorizationError);
+    var lower = text.toLowerCase();
+    return text.indexOf("CERT_NOT_YET_VALID") !== -1 ||
+        text.indexOf("CERT_HAS_EXPIRED") !== -1 ||
+        lower.indexOf("not yet valid") !== -1 ||
+        lower.indexOf("certificate has expired") !== -1;
+}
+
+function acceptUpstreamTls(authorized, authorizationError, hostname, peerCert, nowMs) {
+    if (authorized) return true;
+    var clock = typeof nowMs === "number" ? nowMs : Date.now();
+    if (clock >= MIN_VALID_EPOCH) return false;
+    if (!isDateOnlyTlsError(authorizationError)) return false;
+    if (!hostname || !peerCert) return false;
+    try {
+        return !tls.checkServerIdentity(hostname, peerCert);
+    } catch (err) {
+        return false;
+    }
+}
+
+function authorizationMessage(authorizationError) {
+    if (!authorizationError) return "TLS authorization failed";
+    if (typeof authorizationError === "string") return authorizationError;
+    return authorizationError.message || authorizationError.code || "TLS authorization failed";
+}
+
 var Writable = stream.Writable;
 var PassThrough = stream.PassThrough;
 
@@ -490,9 +526,15 @@ ClientRequest.prototype.connectWithHost = function (connectHost, serverHostname,
 
     tcp.once("connect", function () {
         var sni = self.options.servername || serverHostname;
+        var callerAllowsBadCerts = self.options.rejectUnauthorized === false;
+        var nowMs = typeof self.options.clock === "function" ? self.options.clock() : Date.now();
+        var rejectUnauthorized = !callerAllowsBadCerts;
+        if (rejectUnauthorized && nowMs < MIN_VALID_EPOCH) {
+            rejectUnauthorized = false;
+        }
         var tlsOptions = {
             socket: tcp,
-            rejectUnauthorized: self.options.rejectUnauthorized !== false,
+            rejectUnauthorized: rejectUnauthorized,
         };
         if (sni && !net.isIP(sni)) {
             tlsOptions.servername = sni;
@@ -542,12 +584,19 @@ ClientRequest.prototype.connectWithHost = function (connectHost, serverHostname,
         self.socket = secure;
 
         secure.once("secureConnect", function () {
-            if (!secure.authorized && self.options.rejectUnauthorized !== false) {
-                self.fail(
-                    new Error(secure.authorizationError || "TLS authorization failed")
-                );
-
-                return;
+            if (!callerAllowsBadCerts) {
+                var peer = null;
+                try {
+                    peer = typeof secure.getPeerCertificate === "function" ? secure.getPeerCertificate() : null;
+                } catch (err) {
+                    peer = null;
+                }
+                var identityHost = sni && !net.isIP(String(sni)) ? sni : serverHostname;
+                var skewNow = typeof self.options.clock === "function" ? self.options.clock() : Date.now();
+                if (!acceptUpstreamTls(secure.authorized, secure.authorizationError, identityHost, peer, skewNow)) {
+                    self.fail(new Error(authorizationMessage(secure.authorizationError)));
+                    return;
+                }
             }
 
             self.installSocket();
@@ -789,4 +838,6 @@ function get(input, optionsOrCallback, callback) {
 module.exports = {
     request: request,
     get: get,
+    acceptUpstreamTls: acceptUpstreamTls,
+    MIN_VALID_EPOCH: MIN_VALID_EPOCH,
 };

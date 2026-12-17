@@ -3,19 +3,29 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
 
-globalThis.window = { localStorage: {}, addEventListener: () => {} };
-globalThis.document = { querySelector: () => null };
+globalThis.window = { localStorage: {}, addEventListener: () => {}, sessionStorage: { getItem: () => null, setItem: () => {} } };
+globalThis.localStorage = globalThis.window.localStorage;
+globalThis.sessionStorage = globalThis.window.sessionStorage;
+globalThis.document = { querySelector: () => null, addEventListener: () => {}, readyState: 'loading' };
 
-const { selectBestQuality } = await import('../mods/features/preferredVideoQuality.js');
+const { selectBestQuality, shouldLockChosenQuality } = await import('../mods/features/preferredVideoQuality.js');
 const { formatPlaybackStats } = await import('../mods/features/playbackInfoHud.js');
 const { formatCompactCount } = await import('../mods/features/returnYouTubeDislike.js');
 const { createScreensaverController } = await import('../mods/features/screensaverSuppression.js');
 const { isHdrFormat } = await import('../mods/features/hdr.js');
-const { recordPosition, applyRememberedPosition } = await import('../mods/features/resumePosition.js');
+const { recordPosition, applyRememberedPosition, shouldAttachPlayhead } = await import('../mods/features/resumePosition.js');
 const { formatVideoEndTime } = await import('../mods/ui/clock.js');
-const { shouldAcceptUndoKey } = await import('../mods/features/sponsorblock.js');
+const { shouldAcceptUndoKey, isStillInsideSegment } = await import('../mods/features/sponsorblock.js');
+const { selectTizenUpdateUrl, isNewerRelease } = await import('../mods/features/updater.js');
+const { queuedPlaybackSignal } = await import('../mods/features/videoQueuing.js');
+const { whosWatchingStamp } = await import('../mods/ui/disableWhosWatching.js');
+const { browsePageKey } = await import('../mods/features/browsePage.js');
 const { detectHardwareCapabilities, parseEngineVersion, DIAGNOSTICS_APP_VERSION } = await import('../mods/features/diagnostics.js');
+const { canUseNumberKeySeek, numberKeySeekRatio, isSearchUiFocused } = await import('../mods/ui/numberKeySeek.js');
+const { watchVideoIdFromHash } = await import('../mods/features/sponsorblock.js');
+const { parseTimestamps } = await import('../mods/ui/chapters.js');
 
 test('selectBestQuality ranks resolution -> HDR -> 60fps and falls back cleanly', () => {
   const qualities = [
@@ -164,8 +174,13 @@ test('shouldAcceptUndoKey validates Back key codes and 4.5s expiry window', () =
   assert.equal(shouldAcceptUndoKey(10009, null, 9000), false);
 });
 
+test('diagnostics version matches the packaged app version', () => {
+  const pkgPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+  assert.equal(DIAGNOSTICS_APP_VERSION, pkg.version);
+});
+
 test('diagnostics detects hardware codecs and parses Cobalt/WebView versions', () => {
-  assert.equal(DIAGNOSTICS_APP_VERSION, '1.0.5');
   assert.equal(parseEngineVersion('Mozilla/5.0 Cobalt/24.lts.3'), 'Cobalt 24.lts.3');
   assert.equal(parseEngineVersion('Mozilla/5.0 Chrome/120.0.0.0'), 'WebView/120.0.0.0');
 
@@ -188,4 +203,121 @@ test('selectBestQuality filters unplayable/auto entries and falls back to lowest
   assert.equal(selectBestQuality(qualities, 'best'), 'hd720');
   assert.equal(selectBestQuality(qualities, '240p'), 'large');
   assert.equal(selectBestQuality([{ quality: 'auto', qualityLabel: 'Auto' }], '1080p'), null);
+});
+
+test('screensaver retries after setScreenSaver reports failure', () => {
+  const calls = [];
+  const mockWebApis = {
+    appcommon: {
+      AppCommonScreenSaverState: { SCREEN_SAVER_OFF: 0, SCREEN_SAVER_ON: 1 },
+      setScreenSaver: (state, _onOk, onErr) => {
+        calls.push(state);
+        onErr?.();
+      }
+    }
+  };
+  const ctrl = createScreensaverController(() => mockWebApis, () => true);
+  ctrl.onPlaybackState(true);
+  ctrl.onPlaybackState(true);
+  assert.deepEqual(calls, [0, 0]);
+});
+
+test('number keys seek only on a watch page and never while search or overlays are focused', () => {
+  assert.equal(numberKeySeekRatio(48), 0);
+  assert.equal(numberKeySeekRatio(53), 0.5);
+  assert.equal(numberKeySeekRatio(13), null);
+
+  const watch = { hash: '#/watch?v=abc', duration: 100, activeTag: 'DIV', searchFocused: false, overlayOpen: false, themeOpen: false };
+  assert.equal(canUseNumberKeySeek(watch), true);
+  assert.equal(canUseNumberKeySeek({ ...watch, hash: '#/' }), false);
+  assert.equal(canUseNumberKeySeek({ ...watch, hash: '#/shorts?v=abc' }), false);
+  assert.equal(canUseNumberKeySeek({ ...watch, activeTag: 'INPUT' }), false);
+  assert.equal(canUseNumberKeySeek({ ...watch, searchFocused: true }), false);
+  assert.equal(canUseNumberKeySeek({ ...watch, overlayOpen: true }), false);
+  assert.equal(canUseNumberKeySeek({ ...watch, themeOpen: true }), false);
+  assert.equal(canUseNumberKeySeek({ ...watch, duration: 0 }), false);
+
+  const doc = {
+    querySelector: (sel) => (sel.includes('ytlr-search-text-box .zylon-focus') ? { id: 'nested' } : null)
+  };
+  assert.equal(isSearchUiFocused(doc), true);
+  assert.equal(isSearchUiFocused({ querySelector: () => null }), false);
+});
+
+test('sponsorblock reads the watch video id already present on load', () => {
+  assert.equal(watchVideoIdFromHash('#/watch?v=dQw4w9WgXcQ'), 'dQw4w9WgXcQ');
+  assert.equal(watchVideoIdFromHash('#/watch?v=abc&t=12'), 'abc');
+  assert.equal(watchVideoIdFromHash('#/'), null);
+  assert.equal(watchVideoIdFromHash('#/shorts?v=dQw4w9WgXcQ'), null);
+  assert.equal(watchVideoIdFromHash(''), null);
+});
+
+test('resume keeps an explicit chapter or timestamp and ignores a foreign playhead', () => {
+  recordPosition('vidChapter', 425, 1200);
+  const chapter = { videoId: 'vidChapter', startTimeSeconds: 30 };
+  assert.equal(applyRememberedPosition(chapter), false);
+  assert.equal(chapter.startTimeSeconds, 30);
+
+  const stale = { videoId: 'vidChapter', startTimeSeconds: 0 };
+  assert.equal(applyRememberedPosition(stale), true);
+  assert.equal(stale.startTimeSeconds, 425);
+
+  assert.equal(shouldAttachPlayhead('oldId', 'newId', 400), false);
+  assert.equal(shouldAttachPlayhead('same', 'same', 400), true);
+  assert.equal(shouldAttachPlayhead(null, 'newId', 12), true);
+});
+
+test('quality lock waits for a real ladder instead of pinning the first low rendition', () => {
+  assert.equal(shouldLockChosenQuality('best', 720, 0), false);
+  assert.equal(shouldLockChosenQuality('best', 2160, 1), true);
+  assert.equal(shouldLockChosenQuality('best', 720, 12), true);
+  assert.equal(shouldLockChosenQuality('1080p', 720, 0), false);
+  assert.equal(shouldLockChosenQuality('1080p', 1080, 0), true);
+});
+
+test('queue advance survives the transitional state after ended', () => {
+  assert.equal(queuedPlaybackSignal(true, false), 'advance');
+  assert.equal(queuedPlaybackSignal(false, false), 'wait');
+  assert.equal(queuedPlaybackSignal(false, true), 'cancel');
+});
+
+test('update checker only offers a newer wgt', () => {
+  const assets = [
+    { name: 'app-arm64.apk', browser_download_url: 'https://example.com/a.apk' },
+    { name: 'checksums.txt', browser_download_url: 'https://example.com/checksums.txt' },
+    { name: 'TizenTubeXCobalt.wgt', browser_download_url: 'https://example.com/app.wgt' }
+  ];
+  assert.equal(selectTizenUpdateUrl(assets), 'https://example.com/app.wgt');
+  assert.equal(selectTizenUpdateUrl([{ name: 'app.apk', browser_download_url: 'https://example.com/a.apk' }]), null);
+  assert.equal(isNewerRelease('1.0.6', 'v1.0.6'), false);
+  assert.equal(isNewerRelease('v1.0.6', '1.0.7'), true);
+  assert.equal(isNewerRelease('1.0.10', '1.0.9'), false);
+});
+
+test('who\'s watching enable leaves YouTube\'s schedule alone', () => {
+  const now = Date.UTC(2026, 11, 17);
+  assert.equal(whosWatchingStamp(now, true, false), null);
+  assert.equal(whosWatchingStamp(now, false, false), now + 7 * 24 * 60 * 60 * 1000);
+  assert.equal(whosWatchingStamp(now, true, true), now - 7 * 24 * 60 * 60 * 1000);
+});
+
+test('sponsor skip does not run once the playhead is already past the segment', () => {
+  assert.equal(isStillInsideSegment(12, 10, 20), true);
+  assert.equal(isStillInsideSegment(9.9, 10, 20), true);
+  assert.equal(isStillInsideSegment(20, 10, 20), false);
+  assert.equal(isStillInsideSegment(9, 10, 20), false);
+});
+
+test('hide-watched treats the topics browse id as Home', () => {
+  assert.equal(browsePageKey('#/'), 'home');
+  assert.equal(browsePageKey('#/browse?browse_id=FEtopics'), 'home');
+  assert.equal(browsePageKey('#/browse?foo=1&browse_id=FEtopics'), 'home');
+  assert.equal(browsePageKey('#/search?q=tv'), 'search');
+  assert.equal(browsePageKey('#/browse?browse_id=FEsubscriptions'), 'subscriptions');
+});
+
+test('chapter timestamps with an hour component are not parsed as minutes', () => {
+  const chapters = parseTimestamps('0:00 Intro\n1:02:03 Deep dive\n12:30 Later');
+  assert.deepEqual(chapters.map(c => c.time), [0, (1 * 3600 + 2 * 60 + 3) * 1000, (12 * 60 + 30) * 1000]);
+  assert.deepEqual(chapters.map(c => c.name), ['Intro', 'Deep dive', 'Later']);
 });

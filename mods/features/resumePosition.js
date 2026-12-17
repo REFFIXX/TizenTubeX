@@ -63,6 +63,12 @@ export function recordPosition(videoId, currentTime, duration) {
   saveStore(store);
 }
 
+export function shouldAttachPlayhead(previousVideoId, nextVideoId, currentTime) {
+  if (!nextVideoId || !isFinite(currentTime)) return false;
+  if (previousVideoId && previousVideoId !== nextVideoId) return false;
+  return true;
+}
+
 export function applyRememberedPosition(watchEndpoint) {
   if (!watchEndpoint || !watchEndpoint.videoId) return false;
   if (!configRead('enableResumeFix')) return false;
@@ -72,12 +78,12 @@ export function applyRememberedPosition(watchEndpoint) {
   if (!entry || typeof entry.pos !== 'number') return false;
   if (Date.now() - entry.ts >= MAX_AGE_MS) return false;
 
-  const existing = Number(watchEndpoint.startTimeSeconds) || 0;
-  if (entry.pos > existing) {
-    watchEndpoint.startTimeSeconds = entry.pos;
-    return true;
-  }
-  return false;
+  const rawStart = watchEndpoint.startTimeSeconds;
+  const explicitStart = rawStart != null && rawStart !== '' && Number(rawStart) > 0;
+  if (explicitStart) return false;
+
+  watchEndpoint.startTimeSeconds = entry.pos;
+  return true;
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
@@ -96,7 +102,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
       const video = document.querySelector('video');
       if (!videoId || !video || !isFinite(video.duration) || video.duration <= 0) return;
       if (force && video.currentTime === 0) return;
-      if (lastWatchedVideoId && lastWatchedVideoId !== videoId && video.currentTime < MIN_POSITION_S) {
+      if (!shouldAttachPlayhead(lastWatchedVideoId, videoId, video.currentTime)) {
         lastWatchedVideoId = videoId;
         return;
       }

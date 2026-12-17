@@ -1,7 +1,7 @@
 // Custom UI for video player
 
 import { extractAssignedFunctions } from "../utils/ASTParser.js";
-import { configRead } from "../config.js";
+import { configRead, configChangeEmitter } from "../config.js";
 import { ButtonRenderer } from "./ytUI.js";
 import { t } from 'i18next';
 
@@ -196,11 +196,31 @@ function applyPatches() {
         YtlrPlayerActionsContainer.prototype = origMethod.prototype;
         YtlrPlayerActionsContainer.__ttxPatched = true;
         window._yttv[methods[0]] = YtlrPlayerActionsContainer;
+        window.__ttxPlayerUiPatched = true;
     }
 }
 
-if (document.readyState === 'complete' || document.readyState === 'interactive') {
+function bootPlayerPatches() {
+    if (window.__ttxPlayerUiPatched) return;
     applyPatches();
+}
+
+configChangeEmitter.addEventListener('configChange', (event) => {
+    if (event.detail?.key === 'enablePatchingVideoPlayer' && event.detail.value && !window.__ttxPlayerUiPatched) {
+        applyPatchRetries = 0;
+        bootPlayerPatches();
+    }
+});
+
+window.addEventListener('hashchange', () => {
+    if (!window.__ttxPlayerUiPatched) {
+        applyPatchRetries = 0;
+        bootPlayerPatches();
+    }
+});
+
+if (document.readyState === 'complete' || document.readyState === 'interactive') {
+    bootPlayerPatches();
 } else {
-    window.addEventListener('DOMContentLoaded', applyPatches);
+    window.addEventListener('DOMContentLoaded', bootPlayerPatches);
 }

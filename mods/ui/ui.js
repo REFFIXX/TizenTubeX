@@ -8,6 +8,7 @@ import { patchYttvJson } from '../features/adblock.js';
 import { pipToFullscreen } from '../features/pictureInPicture.js';
 import getCommandExecutor from './customCommandExecution.js';
 import { t } from 'i18next';
+import { canUseNumberKeySeek, numberKeySeekRatio, isSearchUiFocused } from './numberKeySeek.js';
 
 const interval = setInterval(() => {
   const videoElement = document.querySelector('video');
@@ -33,19 +34,6 @@ if (typeof window !== 'undefined' && !window.__ttxHashListenerAdded) {
 }
 
 let keyTimeout = null;
-
-const keys = {
-  49: 1,
-  50: 2,
-  51: 3,
-  52: 4,
-  53: 5,
-  54: 6,
-  55: 7,
-  56: 8,
-  57: 9,
-  48: 0
-};
 
 function execute_once_dom_loaded() {
   if (typeof window !== 'undefined') {
@@ -184,15 +172,21 @@ function execute_once_dom_loaded() {
   });
 
   var eventHandler = (evt) => {
-    if (evt.keyCode in keys) {
-      const activeTag = document.activeElement?.tagName;
-      const inSearch = Boolean(document.querySelector('ytlr-search-text-box > .zylon-focus'));
-      if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA' && !inSearch) {
-        const video = document.querySelector('video');
-        if (video && isFinite(video.duration) && video.duration > 0) {
-          const percentage = keys[evt.keyCode] * 10;
-          video.currentTime = (percentage / 100) * video.duration;
-        }
+    const seekRatio = numberKeySeekRatio(evt.keyCode);
+    if (seekRatio !== null) {
+      const video = document.querySelector('video');
+      const themeOpen = uiContainer.style.display !== 'none';
+      if (canUseNumberKeySeek({
+        hash: location.hash,
+        duration: video?.duration,
+        activeTag: document.activeElement?.tagName,
+        searchFocused: isSearchUiFocused(document),
+        overlayOpen: Boolean(document.querySelector('ytlr-overlay-section-renderer')),
+        themeOpen
+      })) {
+        evt.preventDefault();
+        evt.stopImmediatePropagation();
+        video.currentTime = seekRatio * video.duration;
       }
     }
 

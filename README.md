@@ -27,7 +27,7 @@
 | **Native 4K HDR Playback** | Runs on Samsung's native Cobalt hardware video pipeline with **Codec Lock** (`AV1`, `VP9`, `AVC1`), **Resolution Priority** (never downgrades 4K VP9 to 1080p AV1), **Allow HDR** toggle, and **5.1 Surround Audio** preference. |
 | **Authentic UI + Profiles** | Keeps the official YouTube TV look (`#0f0f0f`), startup **"Who's watching?"** profile switcher, and native **QR / Phone Sign-In**, plus an optional **Monokai Pro Dark** theme toggle in Settings. |
 | **TV Remote Upgrades** | **Hold OK** for 2× speed, custom seek intervals, **0–9** chapter/percentage jumps, **Auto Frame Rate**, **Resume Remembered Position**, **Playback Info HUD**, **Return YouTube Dislike**, and **Screensaver Suppression**. |
-| **Tizen 6 Cold-Boot Fixes** | Dedicated isolated Cobalt instance (`ttx9K4m2P7.TizenTubeX`, installs side-by-side), clock-safe TLS certificates, resilient DNS resolver, voice-search tunneling, offline-safe local script bundle, and **Settings Backup / Restore**. |
+| **Tizen 6 Cold-Boot Fixes** | Dedicated isolated Cobalt instance (`ttx2K8m4R9.TizenTubeX`, installs side-by-side), clock-safe TLS certificates, resilient DNS resolver, voice-search tunneling, offline-safe local script bundle, and **Settings Backup / Restore**. |
 
 ---
 

@@ -1,4 +1,5 @@
 import { configRead } from '../config.js';
+import { browsePageKey } from './browsePage.js';
 import resolveCommand from '../resolveCommand.js';
 import { timelyAction, longPressData, MenuServiceItemRenderer, ShelfRenderer, TileRenderer, ButtonRenderer } from '../ui/ytUI.js';
 import { findFeedbackToken } from '../utils/innerTubeCalls.js';
@@ -680,10 +681,18 @@ JSON.parse = function () {
 
 // Fix playback issues without recursive JSON.parse
 JSON.stringify = function (value, replacer, space) {
-  if (value?.playbackContext?.contentPlaybackContext && !value.playbackContext.contentPlaybackContext.isInlinePlaybackNoAd) {
-    const copiedValue = safeClone(value);
-    copiedValue.playbackContext.contentPlaybackContext.isInlinePlaybackNoAd = true;
-    return origStringify.call(this, copiedValue, replacer, space);
+  if (
+    configRead('enableAdBlock') &&
+    value?.playbackContext?.contentPlaybackContext &&
+    !value.playbackContext.contentPlaybackContext.isInlinePlaybackNoAd
+  ) {
+    try {
+      const copiedValue = safeClone(value);
+      copiedValue.playbackContext.contentPlaybackContext.isInlinePlaybackNoAd = true;
+      return origStringify.call(this, copiedValue, replacer, space);
+    } catch (_) {
+      return origStringify.call(this, value, replacer, space);
+    }
   }
   return origStringify.call(this, value, replacer, space);
 };
@@ -836,6 +845,7 @@ function handlePreviews(items) {
   }
 
   for (const item of items) {
+    if (!item || typeof item !== 'object') continue;
     if (item.tileRenderer) {
       const watchEndpoint = item.tileRenderer.onSelectCommand;
       if (!watchEndpoint) continue;
@@ -905,6 +915,7 @@ function deArrowify(items) {
 function hqify(items) {
   if (!configRead('enableHqThumbnails') || configRead('enableTurboScrollMode')) return;
   for (const item of items) {
+    if (!item || typeof item !== 'object') continue;
     if (!item.tileRenderer && !item.lockupViewModel) continue;
     if (item?.tileRenderer?.style !== 'TILE_STYLE_YTLR_DEFAULT' && item?.lockupViewModel?.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO') continue;
     if (!item?.tileRenderer?.onSelectCommand?.watchEndpoint?.videoId && !item?.lockupViewModel?.contentId) continue;
@@ -967,6 +978,7 @@ function createSlimQueueTile(item) {
 
 function addLongPress(items) {
   for (const item of items) {
+    if (!item || typeof item !== 'object') continue;
     if (!item.tileRenderer && !item.lockupViewModel) continue;
     if (item?.tileRenderer?.style !== 'TILE_STYLE_YTLR_DEFAULT' && item?.lockupViewModel?.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO') continue;
     if (item?.tileRenderer?.onLongPressCommand?.showMenuCommand?.menu?.menuRenderer?.items
@@ -1074,8 +1086,7 @@ function hideVideo(items) {
   const pages = configRead('hideWatchedVideosPages');
   if (!configRead('enableHideWatchedVideos') || !pages || !pages.length) return items;
 
-  const hash = location.hash.substring(1);
-  const pageName = hash === '/' ? 'home' : hash.startsWith('/search') ? 'search' : hash.split('?')[1]?.split('&')[0]?.split('=')[1]?.replace('FE', '')?.replace('topics_', '') ?? '';
+  const pageName = browsePageKey(location.hash);
   if (!pages.includes(pageName)) return items;
 
   const threshold = configRead('hideWatchedVideosThreshold');

@@ -55,6 +55,10 @@ const sponsorblockAPI = 'https://sponsor.ajay.app/api';
 const UNDO_WINDOW_MS = 4500;
 const UNDO_KEY_CODES = new Set([27, 10009, 8, 461]);
 
+export function isStillInsideSegment(currentTime, start, end) {
+  return currentTime >= start - 0.15 && currentTime < end - 0.05;
+}
+
 export function shouldAcceptUndoKey(keyCode, undoState, now = Date.now()) {
   if (!undoState || !undoState.uuid) return false;
   if (!UNDO_KEY_CODES.has(keyCode)) return false;
@@ -325,7 +329,7 @@ class SponsorBlockHandler {
       this.nextSkipTimeout = null;
       this.scheduledTargetTime = null;
       if (!this.active || !this.video || this.video.paused) return;
-      if (this.video.currentTime < start - 0.15) {
+      if (!isStillInsideSegment(this.video.currentTime, start, end)) {
         this.scheduleSkip();
         return;
       }
@@ -360,7 +364,7 @@ class SponsorBlockHandler {
         showToast('SponsorBlock', t('sponsorblock.toasts.skippingWithUndo', { segment: skipName }));
       }
 
-      this.armUndoWindow(segment.UUID, start, skipName);
+      this.armUndoWindow(segment.UUID, this.video.currentTime, skipName);
 
       if (this.video.duration - end < 1) {
         this.undoneSegments.add(segment.UUID);
@@ -473,49 +477,46 @@ class SponsorBlockHandler {
 
 window.sponsorblock = null;
 
-window.addEventListener(
-  'hashchange',
-  () => {
-    const rawHash = location.hash.substring(1);
-    const isShortsOrNonWatch = rawHash.startsWith('/shorts') || !rawHash.includes('watch');
-    if (isShortsOrNonWatch) {
-      if (window.sponsorblock) {
-        try {
-          window.sponsorblock.destroy();
-        } catch (err) {
-          console.warn('window.sponsorblock.destroy() failed!', err);
-        }
-        window.sponsorblock = null;
-      }
-      return;
-    }
+export function watchVideoIdFromHash(hash) {
+  const rawHash = String(hash || '').replace(/^#/, '');
+  if (rawHash.startsWith('/shorts') || !rawHash.includes('watch')) return null;
+  try {
+    return new URL(rawHash, 'https://www.youtube.com/tv').searchParams.get('v');
+  } catch (_) {
+    return null;
+  }
+}
 
-    let videoID = null;
-    try {
-      const newURL = new URL(rawHash, location.href);
-      videoID = newURL.searchParams.get('v');
-    } catch (_) {
-      return;
-    }
-    const needsReload =
-      videoID &&
-      (!window.sponsorblock || window.sponsorblock.videoID != videoID);
+function destroySponsorBlock() {
+  if (!window.sponsorblock) return;
+  try {
+    window.sponsorblock.destroy();
+  } catch (err) {
+    console.warn('window.sponsorblock.destroy() failed!', err);
+  }
+  window.sponsorblock = null;
+}
 
-    if (needsReload) {
-      if (window.sponsorblock) {
-        try {
-          window.sponsorblock.destroy();
-        } catch (err) {
-          console.warn('window.sponsorblock.destroy() failed!', err);
-        }
-        window.sponsorblock = null;
-      }
+function syncSponsorBlock(hash) {
+  const rawHash = String(hash || '').replace(/^#/, '');
+  const isShortsOrNonWatch = rawHash.startsWith('/shorts') || !rawHash.includes('watch');
+  if (isShortsOrNonWatch) {
+    destroySponsorBlock();
+    return;
+  }
 
-      if (configRead('enableSponsorBlock')) {
-        window.sponsorblock = new SponsorBlockHandler(videoID);
-        window.sponsorblock.init();
-      }
-    }
-  },
-  false
-);
+  const videoID = watchVideoIdFromHash(hash);
+  if (!videoID) return;
+  if (window.sponsorblock && window.sponsorblock.videoID == videoID) return;
+
+  destroySponsorBlock();
+  if (configRead('enableSponsorBlock')) {
+    window.sponsorblock = new SponsorBlockHandler(videoID);
+    window.sponsorblock.init();
+  }
+}
+
+window.addEventListener('hashchange', () => syncSponsorBlock(location.hash), false);
+if (typeof location !== 'undefined') {
+  syncSponsorBlock(location.hash);
+}

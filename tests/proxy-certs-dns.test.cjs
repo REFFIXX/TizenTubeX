@@ -349,6 +349,179 @@ test('custom https preserves multiple Set-Cookie headers and handles split chunk
   }
 });
 
+test('host certificate serial is a positive ASN.1 integer when the timestamp high bit is set', () => {
+  const tmpDir = fs.mkdtempSync(path.join(process.cwd(), 'tmp-serial-test-'));
+  try {
+    const { caCert, caPrivateKey } = createTestCa(tmpDir);
+    const highBit = startServer.createHostCertificate('www.youtube.com', caCert, caPrivateKey, 60000);
+    const parsed = forge.pki.certificateFromPem(highBit.cert);
+    const serialHex = String(parsed.serialNumber).toLowerCase();
+    assert.equal(serialHex.length % 2, 0, 'serial hex must be whole bytes');
+    assert.ok(parseInt(serialHex.slice(0, 2), 16) < 0x80, '60000ms serial must not be a negative INTEGER (' + serialHex + ')');
+
+    const synced = startServer.createHostCertificate('www.youtube.com', caCert, caPrivateKey, Date.UTC(2026, 11, 3));
+    const syncedHex = String(forge.pki.certificateFromPem(synced.cert).serialNumber).toLowerCase();
+    assert.equal(syncedHex.length % 2, 0);
+    assert.ok(parseInt(syncedHex.slice(0, 2), 16) < 0x80, '2026 serial must stay positive (' + syncedHex + ')');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('cold-boot host leaf is reused in memory and stays off disk until the clock is valid', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(process.cwd(), 'tmp-mem-cert-'));
+  let mockClock = Date.UTC(1970, 0, 1, 0, 1, 0);
+  const { caCertPath, caKeyPath } = createTestCa(tmpDir);
+  const server = startServer({
+    port: 0,
+    host: '127.0.0.1',
+    caCertPath,
+    caKeyPath,
+    certCacheDir: tmpDir,
+    userScript: '',
+    nowFn: () => mockClock
+  });
+
+  try {
+    await new Promise((resolve) => server.on('listening', resolve));
+    const cacheFile = path.join(tmpDir, 'tizentubex-host-www.youtube.com.json');
+    const first = server.getValidHostCertificate('www.youtube.com');
+    const second = server.getValidHostCertificate('www.youtube.com');
+    assert.equal(second.key, first.key, 'a 1970 leaf must be reused instead of generating a new RSA key per connection');
+    assert.equal(second.cert, first.cert);
+    assert.equal(fs.existsSync(cacheFile), false, '1970 leaf must not be written to disk');
+
+    mockClock = Date.UTC(2026, 11, 3);
+    const synced = server.getValidHostCertificate('www.youtube.com');
+    assert.notEqual(synced.key, first.key, 'a leaf minted in 1970 must not be reused after the clock passes 2024');
+    assert.equal(fs.existsSync(cacheFile), true);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('upstream TLS date errors are accepted only before 2024 and only when the hostname matches', () => {
+  const peer = {
+    subject: { CN: 'www.youtube.com' },
+    subjectaltname: 'DNS:www.youtube.com'
+  };
+  const jan1970 = Date.UTC(1970, 0, 1, 0, 2, 0);
+  const synced = Date.UTC(2026, 11, 17);
+  const accept = startServer.acceptUpstreamTls;
+
+  assert.equal(accept(true, null, 'www.youtube.com', peer, jan1970), true);
+  assert.equal(accept(false, 'CERT_NOT_YET_VALID', 'www.youtube.com', peer, jan1970), true);
+  assert.equal(accept(false, 'CERT_HAS_EXPIRED', 'www.youtube.com', peer, jan1970), true);
+  assert.equal(accept(false, { code: 'CERT_NOT_YET_VALID' }, 'www.youtube.com', peer, jan1970), true);
+  assert.equal(accept(false, 'CERT_NOT_YET_VALID', 'www.youtube.com', peer, synced), false);
+  assert.equal(accept(false, 'DEPTH_ZERO_SELF_SIGNED_CERT', 'www.youtube.com', peer, jan1970), false);
+  assert.equal(accept(false, 'CERT_NOT_YET_VALID', 'evil.example', peer, jan1970), false);
+  assert.equal(accept(false, 'CERT_NOT_YET_VALID', 'www.youtube.com', null, jan1970), false);
+});
+
+function createNotYetValidYoutubeCert() {
+  const caKeys = forge.pki.rsa.generateKeyPair(2048);
+  const caCert = forge.pki.createCertificate();
+  caCert.publicKey = caKeys.publicKey;
+  caCert.serialNumber = '02';
+  caCert.validity.notBefore = new Date(Date.UTC(2024, 0, 1));
+  caCert.validity.notAfter = new Date(Date.UTC(2035, 0, 1));
+  const attrs = [{ name: 'commonName', value: 'TizenTubeX Test CA' }];
+  caCert.setSubject(attrs);
+  caCert.setIssuer(attrs);
+  caCert.setExtensions([
+    { name: 'basicConstraints', cA: true, critical: true },
+    { name: 'keyUsage', keyCertSign: true, cRLSign: true, critical: true },
+    { name: 'subjectKeyIdentifier' }
+  ]);
+  caCert.sign(caKeys.privateKey, forge.md.sha256.create());
+
+  const leafKeys = forge.pki.rsa.generateKeyPair(2048);
+  const leaf = forge.pki.createCertificate();
+  leaf.publicKey = leafKeys.publicKey;
+  leaf.serialNumber = '03';
+  leaf.validity.notBefore = new Date(Date.UTC(2027, 0, 1));
+  leaf.validity.notAfter = new Date(Date.UTC(2028, 0, 1));
+  leaf.setSubject([{ name: 'commonName', value: 'www.youtube.com' }]);
+  leaf.setIssuer(caCert.subject.attributes);
+  leaf.setExtensions([
+    { name: 'basicConstraints', cA: false },
+    { name: 'keyUsage', digitalSignature: true, keyEncipherment: true },
+    { name: 'extKeyUsage', serverAuth: true },
+    { name: 'subjectAltName', altNames: [{ type: 2, value: 'www.youtube.com' }] }
+  ]);
+  leaf.sign(caKeys.privateKey, forge.md.sha256.create());
+  return {
+    key: forge.pki.privateKeyToPem(leafKeys.privateKey),
+    cert: forge.pki.certificateToPem(leaf),
+    caPem: forge.pki.certificateToPem(caCert)
+  };
+}
+
+test('Tizen https client accepts a not-yet-valid upstream cert only while the clock is before 2024', async () => {
+  const customHttps = require('../standalone/service/utils/https.js');
+  const material = createNotYetValidYoutubeCert();
+  const openSockets = new Set();
+  const server = tls.createServer({ key: material.key, cert: material.cert }, (socket) => {
+    openSockets.add(socket);
+    socket.on('close', () => openSockets.delete(socket));
+    socket.once('data', () => {
+      socket.end('HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok');
+    });
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+
+  function getWithClock(clock, servername) {
+    return new Promise((resolve, reject) => {
+      const req = customHttps.get({
+        hostname: '127.0.0.1',
+        port,
+        path: '/',
+        servername,
+        ca: material.caPem,
+        rejectUnauthorized: true,
+        clock
+      }, (res) => {
+        let body = '';
+        res.on('data', (chunk) => { body += chunk.toString('utf8'); });
+        res.on('end', () => {
+          clearTimeout(timer);
+          resolve(body);
+        });
+      });
+      const timer = setTimeout(() => {
+        try { req.abort(); } catch (_) {}
+        reject(new Error('https client timed out'));
+      }, 8000);
+      req.on('error', (err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+    });
+  }
+
+  try {
+    const body = await getWithClock(() => Date.UTC(1970, 0, 1, 0, 2, 0), 'www.youtube.com');
+    assert.equal(body, 'ok');
+
+    await assert.rejects(
+      () => getWithClock(() => Date.UTC(2026, 11, 17), 'www.youtube.com'),
+      /CERT_NOT_YET_VALID|not yet valid|TLS authorization/i
+    );
+    await assert.rejects(
+      () => getWithClock(() => Date.UTC(1970, 0, 1, 0, 2, 0), 'evil.example'),
+      /CERT_NOT_YET_VALID|not yet valid|ALTNAME|TLS authorization|authorization/i
+    );
+  } finally {
+    for (const socket of openSockets) {
+      try { socket.destroy(); } catch (_) {}
+    }
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('cobaltProxyServer regenerates cached host certificate when caFingerprint mismatches', async () => {
   const tmpDir = fs.mkdtempSync(path.join(process.cwd(), 'tmp-ca-fp-test-'));
   let proxyServer;

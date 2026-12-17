@@ -1,24 +1,26 @@
 import { t } from 'i18next';
 
-function parseTimestamps(input) {
+export function parseTimestamps(input) {
+    if (!input || typeof input !== 'string') return [];
     var lines = input.trim().split('\n');
     var result = [];
-    var timestampRegex = /^\d+:\d{2}/;
+    var timestampRegex = /^(\d+):(\d{2})(?::(\d{2}))?(?:\s+(.*))?$/;
 
     for (var i = 0; i < lines.length; i++) {
-        var line = lines[i];
+        var line = lines[i].trim();
         var match = line.match(timestampRegex);
-        if (match) {
-            var timePart = match[0];
-            var parts = line.split(' ');
-            parts.shift();
-            var timeParts = timePart.split(':');
-            var minutes = parseInt(timeParts[0], 10);
-            var seconds = parseInt(timeParts[1], 10);
-            var milliseconds = (minutes * 60 + seconds) * 1000;
-            var name = parts.join(' ');
-            result.push({ time: milliseconds, name: name });
+        if (!match) continue;
+
+        var first = parseInt(match[1], 10);
+        var second = parseInt(match[2], 10);
+        var milliseconds;
+        if (match[3] !== undefined) {
+            var third = parseInt(match[3], 10);
+            milliseconds = ((first * 3600) + (second * 60) + third) * 1000;
+        } else {
+            milliseconds = (first * 60 + second) * 1000;
         }
+        result.push({ time: milliseconds, name: (match[4] || '').trim() });
     }
     return result;
 }
@@ -122,7 +124,10 @@ function markerEntity(videoID, markers) {
 
 export default function Chapters(video) {
     const videoID = video.contents.singleColumnWatchNextResults.results.results.contents[0].itemSectionRenderer.contents[0].videoMetadataRenderer.videoId;
-    const videoDescription = video.contents.singleColumnWatchNextResults.results.results.contents[0].itemSectionRenderer.contents[0].videoMetadataRenderer.description.runs[0].text;
+    const description = video.contents.singleColumnWatchNextResults.results.results.contents[0].itemSectionRenderer.contents[0].videoMetadataRenderer.description;
+    const videoDescription = Array.isArray(description?.runs)
+        ? description.runs.map((run) => run?.text || '').join('')
+        : (description?.simpleText || '');
     const chapters = parseTimestamps(videoDescription);
     const videoDuration = document.getElementsByTagName('video')[0].duration * 1000;
     let markers = [];
