@@ -1,52 +1,63 @@
-# TizenTubeX Installation Guide
+# Installation
 
-TizenTubeX supports Samsung TVs running **Tizen 3.0 (2017) through Tizen 10.0**, with dedicated fixes for **Tizen 6.0+ Cobalt** models such as the **Samsung QN90A (`QE65QN90AATXXC`)**.
+TizenTubeX is the Cobalt build for Samsung TVs on **Tizen 6 through Tizen 10**. It installs next to stock YouTube as `ttx2K8m4R9.TizenTubeX`, starts its own proxy on port **8211**, and opens YouTube in a separate Cobalt slot (`com.samsung.tv.cobalt-app-test`).
 
-TizenTubeX installs **side-by-side** with the stock YouTube app as `ttx2K8m4R9.TizenTubeX`, self-starts and verifies its local proxy on launch, and opens YouTube in its own isolated Cobalt slot (`com.samsung.tv.cobalt-app-test`).
-
----
-
-## Option A: Install via Apps2Samsung (Recommended)
-
-1. Download **Apps2Samsung** from [Apps2Samsung Releases](https://github.com/Apps2Samsung/Apps2Samsung/releases).
-2. Enable **Developer Mode** on your TV:
-   - Open **Apps** on your Samsung TV and enter `12345`.
-   - Switch **Developer mode** to **On** and enter your PC's local IP under **Host PC IP**.
-   - Click **OK**, then hold the Power button until the TV cold-reboots.
-3. Open **Apps2Samsung** on your PC, select your TV, open **Settings**, and enable **both**:
-   - **Force Samsung Certificate**
-   - **Partner Signing**
-4. Click **Install a file...** and select:
-   - **`TizenTubeXCobalt.wgt`** — **Main standalone app** for Tizen 6.0 and newer (install only this one first; Tizen 6/7 users do not need Starter).
-   - **`TizenTubeXStarter.wgt`** — **For Tizen 8 / 9 / 10 ONLY (or only if `TizenTubeXCobalt.wgt` does not work on its own)**; wakes and verifies the local proxy service before launching Cobalt.
-   - **`TizenTubeXCobaltCustomProxy.wgt`** — Fallback build if `127.0.0.2:8201` fails and your router resolves `tizentube` to your TV's static IP.
-   - **`TizenTubeXOld.wgt`** — Legacy WebView build for Tizen 3.0 – 5.5 (non-Cobalt TVs).
+The app is in the [Tizen Community Packages](https://github.com/Apps2Samsung/tizen-community-packages) catalog. [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) installs that catalog directly.
 
 ---
 
-## Option B: Build & Test Locally
+## From the Apps2Samsung catalog
+
+1. On the TV, open **Apps** and enter `12345`.
+2. Turn **Developer mode** on, set **Host PC IP** to your computer's address, press **OK**, then restart the TV.
+3. Open Apps2Samsung, select the TV, and install **TizenTubeX**.
+
+The catalog entry is `TizenTubeXCobalt.wgt`, published there as `TizenTubeX.wgt`. Tizen 6 and 7 need nothing else.
+
+On Tizen 8, 9, and 10, install the catalog app first. If it stops with a network or startup error, download [`TizenTubeXStarter.wgt`](https://github.com/REFFIXX/TizenTubeX/releases/latest) and open **TizenTubeX Starter** once. The starter is not part of the community bundle. It wakes the proxy on `:8211`, then you open TizenTubeX.
+
+---
+
+## From a release file
+
+Use **Install a file...** in Apps2Samsung with a package from the [latest release](https://github.com/REFFIXX/TizenTubeX/releases/latest):
+
+| File | Use it when |
+|---|---|
+| `TizenTubeXCobalt.wgt` | You want the same app the catalog installs. `latest.wgt` is a copy of this file. |
+| `TizenTubeXStarter.wgt` | Tizen 8, 9, or 10, and only after Cobalt fails to start on its own. |
+
+If the TV rejects the starter, enable **Force Samsung Certificate** and **Partner Signing** in Apps2Samsung. Launching the other app needs the partner privilege.
+
+The current release does not include a separate old-Tizen or custom-proxy package.
+
+---
+
+## Build locally
 
 ```bash
-npm run build:wgt
 npm test
+npm run build:wgt
 ```
 
-Outputs `release/TizenTubeXCobalt.wgt` and `release/TizenTubeXStarter.wgt`, ready for **Apps2Samsung → Install a file...**.
+Outputs `release/TizenTubeXCobalt.wgt` and `release/TizenTubeXStarter.wgt`.
 
 ---
 
-## Profiles, Sign-In & Remote Shortcuts
+## Remote
 
-- **Startup Profiles & Sign-In**: Enabled by default (`Who's Watching Menu`). Use YouTube's native **Sign in** screen (QR code / `yt.be/activate`) to link your Google/YouTube profiles.
-- **Green Button**: Open **TizenTubeX Settings** (includes optional **Monokai Pro Dark Theme**, codec lock, quality selector, Playback HUD, Return YouTube Dislike, and Screensaver Suppression).
-- **Blue Button**: Open **Playback Speed** menu.
-- **Red Button**: Quick Theme Color Editor.
-- **Number Keys (`0`–`9`)**: Jump to `0%`–`90%` of the current video (disabled while typing in search).
+- **Green** opens TizenTubeX Settings, including the Monokai theme, codec and quality choices, the playback HUD, Return YouTube Dislike, and screensaver suppression.
+- **Blue** opens playback speed.
+- **Red** opens the theme color editor.
+- **0–9** jumps to 0%–90% of the current video, and does nothing while a text field is focused.
+- **Back** on the startup screen closes the app. During playback it is YouTube's back button.
+
+Sign in with YouTube's QR code or `yt.be/activate`. **Who's watching?** stays available unless you disable it in Settings.
 
 ---
 
 ## Troubleshooting
 
-- **"A network error has occurred" on Tizen 8 / 9 / 10 (or if `TizenTubeXCobalt.wgt` fails on its own):** Install **`TizenTubeXStarter.wgt`** and launch **TizenTubeX Starter** to wake `:8201` before starting Cobalt.
-- **TV refuses `TizenTubeXStarter.wgt` privileges**: Ensure **Force Samsung Certificate** and **Partner Signing** are both enabled in Apps2Samsung (`appmanager.kill` requires Partner level).
-- **Optional custom fallback DNS**: If your TV requires a specific fallback DNS server when libc `getaddrinfo` hangs, set `TTX_FALLBACK_DNS` in the service environment (no third-party DNS is hardcoded by default).
+- **Network or startup error on Tizen 8, 9, or 10.** Install `TizenTubeXStarter.wgt` and launch **TizenTubeX Starter** so `:8211` answers, then open TizenTubeX.
+- **The starter is refused.** Turn on **Force Samsung Certificate** and **Partner Signing**, then install it again.
+- **A lookup hangs.** The proxy falls back on its own. To point that fallback at a resolver you choose, set `TTX_FALLBACK_DNS` in the service environment. No public DNS server is hardcoded.
