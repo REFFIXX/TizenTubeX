@@ -555,3 +555,108 @@ test('cobaltProxyServer regenerates cached host certificate when caFingerprint m
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('host certificate clamps notBefore to Unix epoch 0 when cold-boot uptime is under 60s', () => {
+  const tmpDir = fs.mkdtempSync(path.join(process.cwd(), 'tmp-notbefore-test-'));
+  try {
+    const { caCert, caPrivateKey } = createTestCa(tmpDir);
+    const leaf = startServer.createHostCertificate('www.youtube.com', caCert, caPrivateKey, 15000);
+    assert.equal(leaf.notBefore, 0);
+    const parsed = forge.pki.certificateFromPem(leaf.cert);
+    assert.ok(parsed.validity.notBefore.getTime() >= 0, 'notBefore must not precede 1970-01-01T00:00:00Z');
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('custom https handshake timeout does not kill a long-lived response after secureConnect', async () => {
+  const customHttps = require('../standalone/service/utils/https.js');
+  const tmpDir = fs.mkdtempSync(path.join(process.cwd(), 'tmp-timeout-test-'));
+  const { caCert, caPrivateKey, caCertPath } = createTestCa(tmpDir);
+  const caPem = fs.readFileSync(caCertPath, 'utf8');
+  const leaf = startServer.createHostCertificate('localhost', caCert, caPrivateKey, Date.now());
+  const openSockets = new Set();
+  const server = tls.createServer({ key: leaf.key, cert: leaf.cert }, (socket) => {
+    openSockets.add(socket);
+    socket.on('close', () => openSockets.delete(socket));
+    socket.once('data', () => {
+      setTimeout(() => {
+        if (!socket.destroyed) {
+          socket.end('HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\npong');
+        }
+      }, 220);
+    });
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  try {
+    const body = await new Promise((resolve, reject) => {
+      const req = customHttps.get({
+        hostname: '127.0.0.1',
+        servername: 'localhost',
+        port,
+        path: '/api/lounge/bc/bind',
+        ca: caPem,
+        rejectUnauthorized: true,
+        connectTimeoutMs: 80
+      }, (res) => {
+        let data = '';
+        res.on('data', (chunk) => { data += chunk.toString('utf8'); });
+        res.on('end', () => resolve(data));
+      });
+      req.on('error', reject);
+    });
+    assert.equal(body, 'pong');
+  } finally {
+    for (const socket of openSockets) {
+      try { socket.destroy(); } catch (_) {}
+    }
+    await new Promise((resolve) => server.close(resolve));
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('adRules blocks expanded ad hosts/paths, keeps BotGuard allowed, and strips JSON ads only when present', () => {
+  const adRules = require('../standalone/service/utils/adRules.js');
+
+  assert.equal(adRules.isBlockedHost('ad.youtube.com'), true);
+  assert.equal(adRules.isBlockedHost('ads.google.com'), true);
+  assert.equal(adRules.isBlockedHost('imasdk.googleapis.com'), true);
+  assert.equal(adRules.isBlockedHost('jnn-pa.googleapis.com'), false, 'BotGuard/PO-token host must remain allowed');
+  assert.equal(adRules.isBlockedHost('www.youtube.com'), false);
+
+  assert.equal(adRules.isBlockedAdPath('/pcs/activeview?x=1'), true);
+  assert.equal(adRules.isBlockedAdPath('/youtubei/v1/ad_interaction'), true);
+  assert.equal(adRules.isBlockedAdPath('/api/stats/watchtime'), false, 'Watch history must remain allowed');
+
+  assert.equal(adRules.shouldStripJsonPath('/youtubei/v1/player?prettyPrint=false'), true);
+  assert.equal(adRules.shouldStripJsonPath('/youtubei/v1/browse'), true);
+  assert.equal(adRules.shouldStripJsonPath('/youtubei/v1/player/ad_break'), false);
+
+  const clean = JSON.stringify({ videoDetails: { videoId: 'abc' }, streamingData: { formats: [] } });
+  const cleanRes = adRules.stripAdsFromJsonString(clean);
+  assert.equal(cleanRes.modified, false);
+  assert.equal(cleanRes.text, clean);
+
+  const dirty = JSON.stringify({
+    adPlacements: [{ id: 'a1' }],
+    playerAds: [{ id: 'a2' }],
+    adSlots: [{ id: 'a3' }],
+    adBreakParams: 'xyz',
+    contents: [
+      { adSlotRenderer: { id: 'slot' } },
+      { keepVideo: true }
+    ]
+  });
+  const dirtyRes = adRules.stripAdsFromJsonString(dirty);
+  assert.equal(dirtyRes.modified, true);
+  const parsed = JSON.parse(dirtyRes.text);
+  assert.deepEqual(parsed.adPlacements, []);
+  assert.equal(parsed.playerAds, false);
+  assert.deepEqual(parsed.adSlots, []);
+  assert.equal(parsed.adBreakParams, undefined);
+  assert.deepEqual(parsed.contents, [{ keepVideo: true }]);
+});
+
+

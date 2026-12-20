@@ -12,6 +12,7 @@ const zlib = require('zlib');
 const forge = require('node-forge');
 const url = require('url');
 const dnsResolver = require('./dnsResolver.js');
+const adRules = require('./adRules.js');
 
 const proxyPort = 8211;
 const USERSCRIPT_ROUTE = '/__tizentubex__/userScript.js';
@@ -20,26 +21,9 @@ const BACKUP_ROUTE = '/__tizentubex__/backup';
 const MIN_VALID_EPOCH = Date.UTC(2024, 0, 1);
 const RENEW_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
-const BLOCKED_AD_DOMAINS = [
-    'doubleclick.net',
-    'googlesyndication.com',
-    'googleadservices.com',
-    'adservice.google.com',
-    'google-analytics.com',
-    'googletagmanager.com',
-    'googletagservices.com',
-    '2mdn.net',
-    'ads.youtube.com'
-];
-
-const BLOCKED_AD_PATHS = [
-    '/api/stats/ads',
-    '/pagead/',
-    '/ptracking',
-    '/get_midroll_info'
-];
-
-const AD_BREAK_PATH = '/youtubei/v1/player/ad_break';
+const AD_BREAK_PATH = adRules.AD_BREAK_PATH;
+const isBlockedHost = adRules.isBlockedHost;
+const isBlockedAdPath = adRules.isBlockedAdPath;
 
 function isLoopbackAddress(addr) {
     if (!addr || typeof addr !== 'string') return false;
@@ -48,28 +32,6 @@ function isLoopbackAddress(addr) {
         clean = clean.slice(7);
     }
     return clean === '::1' || clean.indexOf('127.') === 0;
-}
-
-function isBlockedHost(hostname) {
-    if (!hostname) return false;
-    const lower = hostname.toLowerCase();
-    for (let i = 0; i < BLOCKED_AD_DOMAINS.length; i++) {
-        const domain = BLOCKED_AD_DOMAINS[i];
-        if (lower === domain || lower.endsWith('.' + domain)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-function isBlockedAdPath(pathname) {
-    if (!pathname) return false;
-    for (let i = 0; i < BLOCKED_AD_PATHS.length; i++) {
-        if (pathname.indexOf(BLOCKED_AD_PATHS[i]) === 0 || pathname.indexOf(BLOCKED_AD_PATHS[i]) !== -1) {
-            return true;
-        }
-    }
-    return false;
 }
 
 function isCertificateValidAt(meta, nowMs) {
@@ -105,7 +67,7 @@ function createHostCertificate(hostname, caCertificate, caPrivateKey, nowMs) {
     const keys = forge.pki.rsa.generateKeyPair(2048);
     const certificate = forge.pki.createCertificate();
 
-    const notBeforeMs = issueNow - 60000;
+    const notBeforeMs = Math.max(0, issueNow - 60000);
     const notAfterMs = issueNow + 397 * 24 * 60 * 60 * 1000;
 
     certificate.publicKey = keys.publicKey;
@@ -452,7 +414,8 @@ function startServer(options) {
         }
 
         const isTvPath = pathname === '/tv' || pathname === '/tv/';
-        const reqHeaders = isTvPath
+        const isJsonAdStripPath = adRules.shouldStripJsonPath(pathname);
+        const reqHeaders = (isTvPath || isJsonAdStripPath)
             ? stripConditionalRequestHeaders(request.headers)
             : Object.assign({}, request.headers);
 
@@ -468,6 +431,7 @@ function startServer(options) {
             lookup: lookupFn,
             agent: keepAliveHttpsAgent,
             rejectUnauthorized: useCustomHttps ? true : !allowDateSkew,
+            clock: useCustomHttps ? nowFn : undefined,
             maxHeaderSize: 1024 * 1024
         }, targetResponse => {
             targetResponse.on('error', () => {
@@ -476,13 +440,78 @@ function startServer(options) {
             const headers = Object.assign({}, targetResponse.headers);
             const contentType = String(headers['content-type'] || headers['Content-Type'] || '').toLowerCase();
             const shouldInjectHtml = isTvPath && targetResponse.statusCode === 200 && contentType.indexOf('text/html') !== -1;
+            const declaredLen = parseInt(String(headers['content-length'] || headers['Content-Length'] || '0'), 10);
+            const shouldStripJson = isJsonAdStripPath &&
+                targetResponse.statusCode === 200 &&
+                contentType.indexOf('application/json') !== -1 &&
+                (!isFinite(declaredLen) || declaredLen <= adRules.MAX_JSON_STRIP_BYTES);
 
-            if (!shouldInjectHtml) {
+            if (!shouldInjectHtml && !shouldStripJson) {
                 response.writeHead(
                     targetResponse.statusCode,
                     headers
                 );
                 return targetResponse.pipe(response);
+            }
+
+            if (shouldStripJson && !shouldInjectHtml) {
+                const jsonChunks = [];
+                let jsonBytes = 0;
+                let overflowed = false;
+                targetResponse.on('data', chunk => {
+                    if (overflowed) {
+                        response.write(chunk);
+                        return;
+                    }
+                    jsonBytes += chunk.length;
+                    if (jsonBytes > adRules.MAX_JSON_STRIP_BYTES) {
+                        overflowed = true;
+                        response.writeHead(targetResponse.statusCode, headers);
+                        for (let ci = 0; ci < jsonChunks.length; ci++) {
+                            response.write(jsonChunks[ci]);
+                        }
+                        jsonChunks.length = 0;
+                        response.write(chunk);
+                        return;
+                    }
+                    jsonChunks.push(chunk);
+                });
+                targetResponse.on('end', () => {
+                    if (overflowed) {
+                        return response.end();
+                    }
+                    const rawBuf = Buffer.concat(jsonChunks);
+                    const enc = headers['content-encoding'] || headers['Content-Encoding'] || '';
+                    decompressBody(rawBuf, enc, (err, decodedBuf) => {
+                        if (err) {
+                            response.writeHead(targetResponse.statusCode, headers);
+                            return response.end(rawBuf);
+                        }
+                        const result = adRules.stripAdsFromJsonString(decodedBuf.toString('utf8'));
+                        if (!result.modified) {
+                            response.writeHead(targetResponse.statusCode, headers);
+                            return response.end(rawBuf);
+                        }
+                        Object.keys(headers).forEach(key => {
+                            const lower = key.toLowerCase();
+                            if (
+                                lower === 'content-length' ||
+                                lower === 'transfer-encoding' ||
+                                lower === 'content-encoding' ||
+                                lower === 'etag' ||
+                                lower === 'last-modified'
+                            ) {
+                                delete headers[key];
+                            }
+                        });
+                        headers['content-encoding'] = 'identity';
+                        headers['content-length'] = Buffer.byteLength(result.text, 'utf8');
+                        headers['connection'] = 'close';
+                        response.writeHead(targetResponse.statusCode, headers);
+                        response.end(result.text);
+                    });
+                });
+                return;
             }
 
             const chunks = [];

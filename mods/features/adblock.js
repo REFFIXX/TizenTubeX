@@ -109,8 +109,69 @@ const AD_RENDERER_KEYS = [
   'adVideoRenderer',
   'feedAdRenderer',
   'sparkleAdRenderer',
-  'adBadgeRenderer'
+  'adBadgeRenderer',
+  'adHoverTextButtonRenderer',
+  'adPreviewRenderer',
+  'adThumbnailOverlayRenderer',
+  'tvhtml5AdBannerRenderer',
+  'fullWidthPortraitAdLayoutRenderer',
+  'reelsAdSlotRenderer',
+  'reelPlayerOverlayAdRenderer',
+  'instreamAdPlayerOverlayRenderer',
+  'inPlayerAdLayoutRenderer'
 ];
+
+const AD_BADGE_STYLES = new Set([
+  'BADGE_STYLE_TYPE_AD',
+  'BADGE_STYLE_TYPE_SPONSORED'
+]);
+const AD_BADGE_LABEL_RE = /^(ad|sponsored)$/i;
+
+function isAdBadge(badge) {
+  if (!badge || typeof badge !== 'object') return false;
+  const mbr = badge.metadataBadgeRenderer;
+  if (mbr) {
+    if (AD_BADGE_STYLES.has(mbr.style)) return true;
+    if (typeof mbr.label === 'string' && AD_BADGE_LABEL_RE.test(mbr.label.trim())) return true;
+  }
+  const bvm = badge.badgeViewModel;
+  if (bvm) {
+    if (AD_BADGE_STYLES.has(bvm.badgeStyle)) return true;
+    if (typeof bvm.badgeText === 'string' && AD_BADGE_LABEL_RE.test(bvm.badgeText.trim())) return true;
+  }
+  return false;
+}
+
+function hasLockupAdBadge(lvm) {
+  if (!lvm || typeof lvm !== 'object') return false;
+  const rows = lvm.metadata?.lockupMetadataViewModel?.metadata?.contentMetadataViewModel?.metadataRows;
+  if (Array.isArray(rows)) {
+    for (let r = 0; r < rows.length; r++) {
+      const parts = rows[r]?.metadataParts;
+      if (!Array.isArray(parts)) continue;
+      for (let p = 0; p < parts.length; p++) {
+        const part = parts[p];
+        if (!part) continue;
+        if (typeof part.text?.content === 'string' && AD_BADGE_LABEL_RE.test(part.text.content.trim())) {
+          return true;
+        }
+        if (Array.isArray(part.badges) && part.badges.some(isAdBadge)) {
+          return true;
+        }
+      }
+    }
+  }
+  const overlays = lvm.contentImage?.thumbnailViewModel?.overlays;
+  if (Array.isArray(overlays)) {
+    for (let o = 0; o < overlays.length; o++) {
+      const text = overlays[o]?.thumbnailBadgeViewModel?.text;
+      if (typeof text === 'string' && AD_BADGE_LABEL_RE.test(text.trim())) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 const UPSELL_RENDERER_KEYS = [
   'mealbarPromoRenderer',
@@ -136,10 +197,16 @@ function isAdOrPromoItem(elm, adBlockEnabled, blockUpsells, signinReminderEnable
     const tileBadges = elm.tileRenderer?.metadata?.tileMetadataRenderer?.badges;
     if (Array.isArray(tileBadges)) {
       for (let i = 0; i < tileBadges.length; i++) {
-        if (tileBadges[i]?.metadataBadgeRenderer?.style === 'BADGE_STYLE_TYPE_AD') {
+        if (isAdBadge(tileBadges[i])) {
           return true;
         }
       }
+    }
+    if (elm.lockupViewModel && hasLockupAdBadge(elm.lockupViewModel)) {
+      return true;
+    }
+    if (elm.command?.reelWatchEndpoint?.adClientParams?.isAd) {
+      return true;
     }
     if (elm.itemSectionRenderer && Array.isArray(elm.itemSectionRenderer.contents) && elm.itemSectionRenderer.contents.length > 0) {
       const hasOnlyAds = elm.itemSectionRenderer.contents.every(c => isAdOrPromoItem(c, true, blockUpsells, signinReminderEnabled));
@@ -165,7 +232,7 @@ function isAdOrPromoItem(elm, adBlockEnabled, blockUpsells, signinReminderEnable
   return false;
 }
 
-function stripPlayerAds(target, adBlockEnabled, blockUpsells, preferredCodec) {
+function stripPlayerAdFieldsOnly(target, adBlockEnabled, blockUpsells) {
   if (!target || typeof target !== 'object') return;
 
   if (adBlockEnabled) {
@@ -189,6 +256,12 @@ function stripPlayerAds(target, adBlockEnabled, blockUpsells, preferredCodec) {
       delete target.overlay.mealbarPromoRenderer;
     }
   }
+}
+
+function stripPlayerAds(target, adBlockEnabled, blockUpsells, preferredCodec) {
+  if (!target || typeof target !== 'object') return;
+
+  stripPlayerAdFieldsOnly(target, adBlockEnabled, blockUpsells);
 
   if (target.paidContentOverlay && !configRead('enablePaidPromotionOverlay')) {
     target.paidContentOverlay = null;
@@ -339,6 +412,9 @@ function stripAdSlots(node, adBlockEnabled, blockUpsells, signinReminderEnabled,
       }
     }
   } else {
+    if (adBlockEnabled || blockUpsells) {
+      stripPlayerAdFieldsOnly(node, adBlockEnabled, blockUpsells);
+    }
     for (const key in node) {
       if (!Object.prototype.hasOwnProperty.call(node, key)) continue;
       if (SKIP_AD_WALK_KEYS.has(key)) continue;
@@ -358,6 +434,12 @@ function hasYouTubeResponseRootKey(r) {
     r.playerResponse !== undefined ||
     r.onResponseReceivedActions !== undefined ||
     r.onResponseReceivedEndpoints !== undefined ||
+    r.onResponseReceivedCommands !== undefined ||
+    r.actions !== undefined ||
+    r.header !== undefined ||
+    r.engagementPanels !== undefined ||
+    r.overlay !== undefined ||
+    r.auxiliaryUi !== undefined ||
     r.frameworkUpdates !== undefined ||
     r.endscreen !== undefined ||
     r.messages !== undefined ||
@@ -397,12 +479,20 @@ export function transformYouTubeJson(r) {
     if (r.onResponseReceivedEndpoints) {
       r.onResponseReceivedEndpoints = stripPopupActions(r.onResponseReceivedEndpoints, blockUpsells);
     }
+    if (r.onResponseReceivedCommands) {
+      r.onResponseReceivedCommands = stripPopupActions(r.onResponseReceivedCommands, blockUpsells);
+    }
 
     // Recursively strip ad/promo slots across continuation, refresh, and nested response payloads (#725 / PR #726)
     if (adBlockEnabled || blockUpsells || !signinReminderEnabled) {
       if (r.continuationContents) stripAdSlots(r.continuationContents, adBlockEnabled, blockUpsells, signinReminderEnabled);
       if (r.onResponseReceivedActions) stripAdSlots(r.onResponseReceivedActions, adBlockEnabled, blockUpsells, signinReminderEnabled);
       if (r.onResponseReceivedEndpoints) stripAdSlots(r.onResponseReceivedEndpoints, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      if (r.onResponseReceivedCommands) stripAdSlots(r.onResponseReceivedCommands, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      if (r.actions) stripAdSlots(r.actions, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      if (r.entries) stripAdSlots(r.entries, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      if (r.engagementPanels) stripAdSlots(r.engagementPanels, adBlockEnabled, blockUpsells, signinReminderEnabled);
+      if (r.header) stripAdSlots(r.header, adBlockEnabled, blockUpsells, signinReminderEnabled);
       if (r.contents) stripAdSlots(r.contents, adBlockEnabled, blockUpsells, signinReminderEnabled);
       if (r.frameworkUpdates) stripAdSlots(r.frameworkUpdates, adBlockEnabled, blockUpsells, signinReminderEnabled);
     }

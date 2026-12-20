@@ -197,6 +197,7 @@ class SponsorBlockHandler {
     this.video.addEventListener('timeupdate', this.scheduleSkipHandler);
     this.video.addEventListener('durationchange', this.durationChangeHandler);
     window.addEventListener('resize', this.resizeHandler);
+    this.buildOverlay();
   }
 
   buildOverlay() {

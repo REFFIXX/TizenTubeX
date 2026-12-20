@@ -321,3 +321,124 @@ test('chapter timestamps with an hour component are not parsed as minutes', () =
   assert.deepEqual(chapters.map(c => c.time), [0, (1 * 3600 + 2 * 60 + 3) * 1000, (12 * 60 + 30) * 1000]);
   assert.deepEqual(chapters.map(c => c.name), ['Intro', 'Deep dive', 'Later']);
 });
+
+test('standaloneUserscript preserves src getters and rejects lookalike domains', async () => {
+  const { default: initPatches } = await import('../mods/features/standaloneUserscript.js');
+  const saved = {
+    window: globalThis.window,
+    XMLHttpRequest: globalThis.XMLHttpRequest,
+    HTMLImageElement: globalThis.HTMLImageElement,
+    HTMLScriptElement: globalThis.HTMLScriptElement,
+    Element: globalThis.Element,
+    navigator: globalThis.navigator
+  };
+
+  function FakeElement() {}
+  FakeElement.prototype.setAttribute = function (k, v) {
+    this._attrs = this._attrs || {};
+    this._attrs[k] = String(v);
+  };
+  FakeElement.prototype.getAttribute = function (k) {
+    return (this._attrs && this._attrs[k]) || null;
+  };
+  function FakeImg() {}
+  FakeImg.prototype = Object.create(FakeElement.prototype);
+  Object.defineProperty(FakeImg.prototype, 'src', {
+    configurable: true,
+    enumerable: true,
+    get() { return this.getAttribute('src') || ''; },
+    set(v) { this.setAttribute('src', v); }
+  });
+  function FakeScript() {}
+  FakeScript.prototype = Object.create(FakeElement.prototype);
+  Object.defineProperty(FakeScript.prototype, 'src', {
+    configurable: true,
+    enumerable: true,
+    get() { return this.getAttribute('src') || ''; },
+    set(v) { this.setAttribute('src', v); }
+  });
+  function FakeXHR() {}
+  FakeXHR.prototype.open = function (m, url) { this.openedUrl = url; };
+
+  globalThis.window = {
+    location: { origin: 'http://localhost:8210', protocol: 'http:', host: 'localhost:8210' },
+    fetch: null
+  };
+  globalThis.XMLHttpRequest = FakeXHR;
+  globalThis.Element = FakeElement;
+  globalThis.HTMLImageElement = FakeImg;
+  globalThis.HTMLScriptElement = FakeScript;
+  Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+
+  try {
+    initPatches();
+    const img = new FakeImg();
+    img.src = 'https://www.gstatic.com/a.png';
+    assert.equal(img.src, 'http://localhost:8210/cors-bypass/https://www.gstatic.com/a.png');
+
+    img.src = 'https://evilgooglevideo.com/track.png';
+    assert.equal(img.src, 'https://evilgooglevideo.com/track.png');
+
+    const script = new FakeScript();
+    script.src = 'https://notyoutube.com/x.js';
+    assert.equal(script.src, 'https://notyoutube.com/x.js');
+  } finally {
+    globalThis.window = saved.window;
+    globalThis.XMLHttpRequest = saved.XMLHttpRequest;
+    globalThis.HTMLImageElement = saved.HTMLImageElement;
+    globalThis.HTMLScriptElement = saved.HTMLScriptElement;
+    globalThis.Element = saved.Element;
+    if (saved.navigator !== undefined) {
+      Object.defineProperty(globalThis, 'navigator', { value: saved.navigator, configurable: true });
+    }
+  }
+});
+
+test('createAdSkipper mutes, skips, fast-forwards active ads, and restores original mute state', async () => {
+  const { createAdSkipper, isAdCurrentlyPlaying } = await import('../mods/features/adSkipper.js');
+  let adActive = false;
+  let skipAdCalled = 0;
+  let skipBtnClicked = 0;
+  const video = { muted: false, currentTime: 2, duration: 30 };
+  const player = {
+    getAdState: () => (adActive ? 1 : 0),
+    skipAd: () => { skipAdCalled++; },
+    classList: { contains: () => false }
+  };
+
+  const skipper = createAdSkipper({
+    getPlayer: () => player,
+    getVideo: () => video,
+    querySelector: () => (adActive ? { click: () => { skipBtnClicked++; } } : null),
+    isEnabled: () => true
+  });
+
+  assert.equal(isAdCurrentlyPlaying(player), false);
+  assert.equal(skipper.tick(), false);
+  assert.equal(video.muted, false);
+  assert.equal(video.currentTime, 2);
+
+  adActive = true;
+  assert.equal(isAdCurrentlyPlaying(player), true);
+  assert.equal(skipper.tick(), true);
+  assert.equal(video.muted, true);
+  assert.equal(skipAdCalled, 1);
+  assert.equal(skipBtnClicked, 1);
+  assert.equal(video.currentTime, 30);
+
+  // Ad ends -> restore unmuted state
+  adActive = false;
+  assert.equal(skipper.tick(), false);
+  assert.equal(video.muted, false);
+
+  // If user was already muted, stay muted after ad
+  video.muted = true;
+  video.currentTime = 0;
+  adActive = true;
+  skipper.tick();
+  adActive = false;
+  skipper.tick();
+  assert.equal(video.muted, true);
+});
+
+

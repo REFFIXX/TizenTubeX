@@ -146,7 +146,39 @@ function stopPipObserver() {
     }
 }
 
+let pipEnterObserver = null;
+let pipWatchdog = null;
+let pipStyleTimer = null;
+let pipLoadTimer = null;
+let pendingPipVideo = null;
+let pendingPipPlayHandler = null;
+
+function clearPendingPip() {
+    if (pipWatchdog) {
+        clearTimeout(pipWatchdog);
+        pipWatchdog = null;
+    }
+    if (pipStyleTimer) {
+        clearTimeout(pipStyleTimer);
+        pipStyleTimer = null;
+    }
+    if (pipLoadTimer) {
+        clearTimeout(pipLoadTimer);
+        pipLoadTimer = null;
+    }
+    if (pipEnterObserver) {
+        pipEnterObserver.disconnect();
+        pipEnterObserver = null;
+    }
+    if (pendingPipVideo && pendingPipPlayHandler) {
+        pendingPipVideo.removeEventListener('play', pendingPipPlayHandler);
+    }
+    pendingPipVideo = null;
+    pendingPipPlayHandler = null;
+}
+
 function cleanupPip() {
+    clearPendingPip();
     stopPipObserver();
     window.isPipPlaying = false;
     document.querySelector('#tt-pip-button')?.remove();
@@ -158,7 +190,14 @@ function cleanupPip() {
         videoElement.style.removeProperty('left');
     }
     const ytlrPlayer = document.querySelector('ytlr-player');
-    if (ytlrPlayer) ytlrPlayer.style.removeProperty('background-color');
+    if (ytlrPlayer) {
+        ytlrPlayer.style.removeProperty('background-color');
+        ytlrPlayer.style.removeProperty('display');
+    }
+    const ytlrPlayerContainer = document.querySelector('ytlr-player-container');
+    if (ytlrPlayerContainer) {
+        ytlrPlayerContainer.style.removeProperty('z-index');
+    }
 }
 
 function enablePip() {
@@ -171,11 +210,14 @@ function enablePip() {
     const ytlrPlayerContainer = document.querySelector('ytlr-player-container');
     if (!ytlrPlayer || !ytlrPlayerContainer) return;
 
-    let pipWatchdog = null;
+    clearPendingPip();
     const observer = new MutationObserver((mutations) => {
         for (const mutation of mutations) {
             if (mutation.attributeName === 'class' && !ytlrPlayer.classList.contains('ytLrPlayerEnabled')) {
-                clearTimeout(pipWatchdog);
+                if (pipWatchdog) {
+                    clearTimeout(pipWatchdog);
+                    pipWatchdog = null;
+                }
                 function setStyles() {
                     ytlrPlayerContainer.style.zIndex = '10';
                     ytlrPlayer.style.display = 'block';
@@ -183,7 +225,10 @@ function enablePip() {
                 }
 
                 setStyles();
-                setTimeout(setStyles, 500);
+                pipStyleTimer = setTimeout(() => {
+                    pipStyleTimer = null;
+                    setStyles();
+                }, 500);
 
                 function onPipEnter() {
                     videoElement.style.removeProperty('inset');
@@ -198,12 +243,20 @@ function enablePip() {
                     startPipObserver();
                     ensurePipButton();
                     videoElement.removeEventListener('play', onPipEnter);
+                    if (pendingPipVideo === videoElement) {
+                        pendingPipVideo = null;
+                        pendingPipPlayHandler = null;
+                    }
                 }
 
+                pendingPipVideo = videoElement;
+                pendingPipPlayHandler = onPipEnter;
                 videoElement.addEventListener('play', onPipEnter);
                 observer.disconnect();
+                pipEnterObserver = null;
 
-                setTimeout(() => {
+                pipLoadTimer = setTimeout(() => {
+                    pipLoadTimer = null;
                     if (PlayerService?.loadedPlaybackConfig?.watchEndpoint) {
                         PlayerService.loadedPlaybackConfig.watchEndpoint.startTimeSeconds = timestamp;
                         PlayerService.loadVideo(PlayerService.loadedPlaybackConfig);
@@ -214,8 +267,15 @@ function enablePip() {
         }
     });
 
+    pipEnterObserver = observer;
     observer.observe(ytlrPlayer, { attributes: true });
-    pipWatchdog = setTimeout(() => observer.disconnect(), 5000);
+    pipWatchdog = setTimeout(() => {
+        pipWatchdog = null;
+        if (pipEnterObserver === observer) {
+            observer.disconnect();
+            pipEnterObserver = null;
+        }
+    }, 5000);
 
     // Exit from the current video player
     resolveCommand({

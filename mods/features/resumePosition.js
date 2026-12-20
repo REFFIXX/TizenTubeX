@@ -130,6 +130,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     };
 
     attachVideoListeners();
-    window.addEventListener('hashchange', () => saveCurrent(true));
+    window.addEventListener('hashchange', () => {
+      attachVideoListeners();
+      saveCurrent(true);
+    });
   });
 }

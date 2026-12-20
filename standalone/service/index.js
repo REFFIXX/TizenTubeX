@@ -12,6 +12,7 @@ const URL = require('url');
 const fs = require('fs');
 const path = require('path');
 const injector = require('./utils/injector.js');
+const adRules = require('./utils/adRules.js');
 
 const USERSCRIPT_ROUTE = '/tizentubex/userScript.js';
 const BACKUP_FILE_PATH = '/home/owner/share/tizentubex-settings-backup.json';
@@ -223,12 +224,29 @@ app.all('*', (req, res) => {
     }
 
     let parsedTargetHost = 'www.youtube.com';
+    let parsedTargetPath = '/';
     try {
         const parsedUrl = URL.parse(targetUrl);
         if (parsedUrl && parsedUrl.hostname) {
             parsedTargetHost = parsedUrl.hostname.toLowerCase();
         }
+        if (parsedUrl && parsedUrl.pathname) {
+            parsedTargetPath = parsedUrl.pathname;
+        }
     } catch (_) { }
+
+    if (adRules.isBlockedHost(parsedTargetHost)) {
+        return res.status(403).end();
+    }
+    if (parsedTargetPath === adRules.AD_BREAK_PATH) {
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(200).send('{}');
+    }
+    if (adRules.isBlockedAdPath(parsedTargetPath)) {
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(204).end();
+    }
 
     const isGoogleOrYtHost = !isCorsBypass ||
         parsedTargetHost === 'youtube.com' || parsedTargetHost.endsWith('.youtube.com') ||
@@ -368,6 +386,15 @@ app.all('*', (req, res) => {
                     // In order to fix history not working
                     text = text.replace(/=window\.location\.href;/, `=window.location.href.replace("http://localhost:${PORT}", "https://www.youtube.com");`);
                     text = text.replace(/=document\.location\.href/, `=document.location.href.replace("http://localhost:${PORT}", "https://www.youtube.com")`);
+
+                    if (
+                        response.status === 200 &&
+                        contentType.indexOf('application/json') !== -1 &&
+                        adRules.shouldStripJsonPath(parsedTargetPath) &&
+                        text.length <= adRules.MAX_JSON_STRIP_BYTES
+                    ) {
+                        text = adRules.stripAdsFromJsonString(text).text;
+                    }
 
                     res.send(text);
                 });

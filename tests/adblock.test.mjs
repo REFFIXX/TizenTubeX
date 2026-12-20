@@ -838,3 +838,74 @@ test('16. preferredVideoCodec vp9 matches vp09.* streams and SponsorBlock overla
   const outNext = ctx.JSON.parse(JSON.stringify(nextPayload));
   assert.equal(outNext.playerOverlays.playerOverlayRenderer.timelyActionRenderers.length, 0);
 });
+
+test('17. Extended adblock strips lockupViewModel Sponsored badges, newer renderers, actions/commands/headers, and nested playerResponse ads', () => {
+  const { ctx } = createUserScriptSandbox({ enableAdBlock: true, enableBlockPremiumUpsells: true });
+
+  const payload = {
+    actions: [
+      { tvhtml5AdBannerRenderer: { id: 'b1' } },
+      { keepMe: true }
+    ],
+    header: {
+      items: [
+        { reelsAdSlotRenderer: { id: 'r1' } },
+        {
+          lockupViewModel: {
+            contentId: 'ad1',
+            metadata: {
+              lockupMetadataViewModel: {
+                metadata: {
+                  contentMetadataViewModel: {
+                    metadataRows: [{ metadataParts: [{ text: { content: 'Sponsored' } }] }]
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          lockupViewModel: {
+            contentId: 'vid1',
+            metadata: {
+              lockupMetadataViewModel: {
+                metadata: {
+                  contentMetadataViewModel: {
+                    metadataRows: [{ metadataParts: [{ text: { content: 'Creator Name' } }] }]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    onResponseReceivedCommands: [
+      { openPopupAction: { popup: { mealbarPromoRenderer: {} } } },
+      {
+        playerResponse: {
+          adPlacements: [{ id: 'p1' }],
+          playerAds: [{ id: 'pa1' }],
+          adSlots: [{ id: 's1' }],
+          adBreakHeartbeatParams: 'hb'
+        }
+      }
+    ],
+    engagementPanels: [
+      { inPlayerAdLayoutRenderer: { id: 'ip1' } },
+      { keepPanel: true }
+    ]
+  };
+
+  const out = JSON.parse(JSON.stringify(ctx.JSON.parse(JSON.stringify(payload))));
+  assert.deepEqual(out.actions, [{ keepMe: true }]);
+  assert.equal(out.header.items.length, 1);
+  assert.equal(out.header.items[0].lockupViewModel.contentId, 'vid1');
+  assert.equal(out.onResponseReceivedCommands.length, 1);
+  assert.deepEqual(out.onResponseReceivedCommands[0].playerResponse.adPlacements, []);
+  assert.equal(out.onResponseReceivedCommands[0].playerResponse.playerAds, false);
+  assert.deepEqual(out.onResponseReceivedCommands[0].playerResponse.adSlots, []);
+  assert.equal(out.onResponseReceivedCommands[0].playerResponse.adBreakHeartbeatParams, undefined);
+  assert.deepEqual(out.engagementPanels, [{ keepPanel: true }]);
+});
+

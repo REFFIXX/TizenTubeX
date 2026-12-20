@@ -488,10 +488,19 @@ function ClientRequest(options) {
         }.bind(this)
     );
 
+    this.connectTimer = null;
+
     this.connect();
 }
 
 util.inherits(ClientRequest, Writable);
+
+ClientRequest.prototype.clearConnectTimer = function () {
+    if (this.connectTimer) {
+        clearTimeout(this.connectTimer);
+        this.connectTimer = null;
+    }
+};
 
 ClientRequest.prototype.connect = function () {
     var self = this;
@@ -520,9 +529,19 @@ ClientRequest.prototype.connectWithHost = function (connectHost, serverHostname,
     var tcp = net.connect(port, connectHost);
     this.tcpSocket = tcp;
 
-    tcp.setTimeout(15000, function () {
-        self.fail(new Error("TCP connection timeout"));
-    });
+    var connectTimeoutMs =
+        typeof this.options.connectTimeoutMs === "number" && this.options.connectTimeoutMs > 0
+            ? this.options.connectTimeoutMs
+            : 15000;
+    this.connectTimer = setTimeout(function () {
+        self.connectTimer = null;
+        if (!self.secureConnected && !self.aborted) {
+            self.fail(new Error("TCP connection timeout"));
+        }
+    }, connectTimeoutMs);
+    if (this.connectTimer && typeof this.connectTimer.unref === "function") {
+        this.connectTimer.unref();
+    }
 
     tcp.once("connect", function () {
         var sni = self.options.servername || serverHostname;
@@ -584,6 +603,7 @@ ClientRequest.prototype.connectWithHost = function (connectHost, serverHostname,
         self.socket = secure;
 
         secure.once("secureConnect", function () {
+            self.clearConnectTimer();
             if (!callerAllowsBadCerts) {
                 var peer = null;
                 try {
@@ -770,6 +790,7 @@ ClientRequest.prototype.abort = function () {
     }
 
     this.aborted = true;
+    this.clearConnectTimer();
 
     if (this.socket) {
         this.socket.destroy();
@@ -794,6 +815,7 @@ ClientRequest.prototype.fail = function (error) {
     }
 
     this.aborted = true;
+    this.clearConnectTimer();
 
     if (this.socket) {
         this.socket.destroy();
@@ -811,6 +833,7 @@ ClientRequest.prototype.fail = function (error) {
 };
 
 ClientRequest.prototype.responseComplete = function () {
+    this.clearConnectTimer();
     if (this.socket) {
         this.socket.destroy();
     }

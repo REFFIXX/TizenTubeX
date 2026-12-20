@@ -12,9 +12,10 @@ function redirectUrl(originalUrl) {
             return url.toString();
         }
 
-        if (hostname.endsWith('googlevideo.com') || hostname.endsWith('youtube.com')
-            || hostname.endsWith('gstatic.com') || hostname.endsWith('.google.com')
-            || hostname.endsWith('.googleapis.com') || hostname.endsWith('googleusercontent.com')
+        const isDomainOrSubdomain = (suffix) => hostname === suffix || hostname.endsWith('.' + suffix);
+        if (isDomainOrSubdomain('googlevideo.com') || isDomainOrSubdomain('youtube.com')
+            || isDomainOrSubdomain('gstatic.com') || hostname.endsWith('.google.com')
+            || hostname.endsWith('.googleapis.com') || isDomainOrSubdomain('googleusercontent.com')
             || hostname.endsWith('.ggpht.com')) {
             return window.location.origin + '/cors-bypass/' + url.toString();
         }
@@ -92,16 +93,22 @@ export default function () {
         };
     }
 
-    Object.defineProperty(HTMLImageElement.prototype, 'src', {
-        set: function(value) {
-            const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'setAttribute');
-            descriptor.value.call(this, 'src', redirectUrl(value));
-        }
-    });
-    Object.defineProperty(HTMLScriptElement.prototype, 'src', {
-        set: function(value) {
-            const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, 'setAttribute');
-            descriptor.value.call(this, 'src', redirectUrl(value));
-        }
-    });
+    function patchSrcProperty(proto) {
+        const origDescriptor = Object.getOwnPropertyDescriptor(proto, 'src');
+        const origSetAttribute = Object.getOwnPropertyDescriptor(Element.prototype, 'setAttribute');
+        if (!origSetAttribute || typeof origSetAttribute.value !== 'function') return;
+        Object.defineProperty(proto, 'src', {
+            configurable: true,
+            enumerable: origDescriptor ? Boolean(origDescriptor.enumerable) : true,
+            get: origDescriptor && typeof origDescriptor.get === 'function'
+                ? function () { return origDescriptor.get.call(this); }
+                : function () { return this.getAttribute('src') || ''; },
+            set: function (value) {
+                origSetAttribute.value.call(this, 'src', redirectUrl(value));
+            }
+        });
+    }
+
+    patchSrcProperty(HTMLImageElement.prototype);
+    patchSrcProperty(HTMLScriptElement.prototype);
 }
