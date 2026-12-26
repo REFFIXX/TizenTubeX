@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" role="img" aria-label="TizenTubeX. YouTube on your Samsung TV, without the ads." font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+<title>TizenTubeX. YouTube on your Samsung TV, without the ads.</title>
+<style>
+.w1{animation:s 10s linear infinite}.w2{animation:s 15s linear infinite reverse}.fl{animation:fl 6s ease-in-out infinite}
+.ad{animation:ad 4.5s ease-in infinite}.sh{animation:sh 1.5s ease-out infinite}
+.h{animation:h 9s linear infinite}.pr{animation:pr 9s linear infinite;transform-origin:0 0}.t1{animation:t1 9s ease infinite}.sc{animation:sc 9s ease-in-out infinite alternate}
+@keyframes s{to{transform:translateX(320px)}}@keyframes fl{50%{transform:translateY(-7px)}}
+@keyframes ad{0%{transform:translateX(70px);opacity:0}20%{opacity:1}82%{transform:translateX(-22px);opacity:1}100%{transform:translateX(-26px) ;opacity:0}}
+@keyframes sh{0%{opacity:1}100%{opacity:.45}}
+@keyframes h{0%{transform:translateX(0)}36%{transform:translateX(115.2px)}38%{transform:translateX(180.0px)}76%{transform:translateX(288.0px)}78%{transform:translateX(324.0px)}100%{transform:translateX(360px)}}
+@keyframes pr{0%{transform:scaleX(0)}36%{transform:scaleX(.32)}38%{transform:scaleX(.5)}76%{transform:scaleX(.8)}78%{transform:scaleX(.9)}100%{transform:scaleX(1)}}
+@keyframes t1{0%,36%{opacity:0;transform:translateY(-8px)}40%,56%{opacity:1;transform:none}60%,100%{opacity:0;transform:translateY(-8px)}}
+@keyframes sc{to{transform:translateX(-60px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<defs>
+<linearGradient id="sp"><stop stop-color="#FF6188"/><stop offset=".25" stop-color="#FC9867"/><stop offset=".5" stop-color="#FFD866"/><stop offset=".75" stop-color="#A9DC76"/><stop offset="1" stop-color="#78DCE8"/></linearGradient>
+<linearGradient id="pl" x2="1" y2="1"><stop stop-color="#FF6188"/><stop offset=".5" stop-color="#FFD866"/><stop offset="1" stop-color="#78DCE8"/></linearGradient>
+<linearGradient id="xg" x2="1" y2="1"><stop stop-color="#FF6188"/><stop offset=".5" stop-color="#AB9DF2"/><stop offset="1" stop-color="#78DCE8"/></linearGradient>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#3b3358"/><stop offset=".6" stop-color="#8b5a7c"/><stop offset="1" stop-color="#FC9867"/></linearGradient>
+<radialGradient id="g1" cx=".14" cy=".4" r=".5"><stop stop-color="#FF6188" stop-opacity=".2"/><stop offset="1" stop-color="#FF6188" stop-opacity="0"/></radialGradient>
+<radialGradient id="g2" cx=".75" cy=".4" r=".45"><stop stop-color="#AB9DF2" stop-opacity=".2"/><stop offset="1" stop-color="#AB9DF2" stop-opacity="0"/></radialGradient>
+<pattern id="d" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.1" fill="#FCFCFA" fill-opacity=".055"/></pattern>
+<clipPath id="c"><rect width="1280" height="420" rx="26"/></clipPath><clipPath id="tv"><rect x="770" y="66" width="400" height="225" rx="8"/></clipPath>
+</defs>
+<g clip-path="url(#c)">
+<rect width="1280" height="420" fill="#221F22"/><rect width="1280" height="420" fill="url(#d)"/><rect width="1280" height="420" fill="url(#g1)"/><rect width="1280" height="420" fill="url(#g2)"/>
+<g class="fl"><g transform="translate(52 76) scale(.4)">
+<rect x="16" y="16" width="480" height="480" rx="112" fill="#19181A" stroke="#5B595C" stroke-width="5"/><rect x="76" y="112" width="360" height="252" rx="44" fill="#2D2A2E" stroke="#5B595C" stroke-width="4"/>
+<path d="M192 174C192 162 205 155 215 161L322 225C332 231 332 245 322 251L215 315C205 321 192 314 192 302Z" fill="url(#pl)"/>
+<g transform="translate(352 304)"><circle r="64" fill="#221F22" stroke="#403E41" stroke-width="4"/><path d="M-24-24L24 24M24-24L-24 24" stroke="url(#xg)" stroke-width="14" stroke-linecap="round"/></g>
+<rect x="156" y="390" width="200" height="10" rx="5" fill="url(#pl)"/></g></g>
+<text x="285" y="150" font-size="70" font-weight="800" letter-spacing="-2.5" fill="#FCFCFA">TizenTube<tspan fill="#FF6188">X</tspan></text>
+<text x="288" y="198" font-size="24" fill="#C1C0C0">YouTube on your TV, without the ads.</text>
+<rect x="288" y="238" width="86" height="32" rx="16" fill="#FF6188" fill-opacity=".12" stroke="#FF6188" stroke-opacity=".55"/><text x="331.0" y="259" text-anchor="middle" font-size="15" font-weight="600" fill="#FF6188">No ads</text><rect x="384" y="238" width="134" height="32" rx="16" fill="#A9DC76" fill-opacity=".12" stroke="#A9DC76" stroke-opacity=".55"/><text x="451.0" y="259" text-anchor="middle" font-size="15" font-weight="600" fill="#A9DC76">SponsorBlock</text><rect x="528" y="238" width="92" height="32" rx="16" fill="#FFD866" fill-opacity=".12" stroke="#FFD866" stroke-opacity=".55"/><text x="574.0" y="259" text-anchor="middle" font-size="15" font-weight="600" fill="#FFD866">4K HDR</text><rect x="630" y="238" width="124" height="32" rx="16" fill="#78DCE8" fill-opacity=".12" stroke="#78DCE8" stroke-opacity=".55"/><text x="692.0" y="259" text-anchor="middle" font-size="15" font-weight="600" fill="#78DCE8">Tizen 6 – 10</text>
+<g transform="translate(110 14) scale(.9)"><rect x="760" y="56" width="420" height="245" rx="16" fill="#0f0e10" stroke="#5B595C" stroke-width="2"/><path d="M880 301l-14 22M1060 301l14 22" stroke="#5B595C" stroke-width="6" stroke-linecap="round"/>
+<g clip-path="url(#tv)"><rect x="770" y="66" width="400" height="225" fill="url(#sky)"/><circle cx="1070" cy="150" r="34" fill="#FFD866"/>
+<g class="sc"><path d="M750 250L850 150L910 210L980 130L1080 225L1150 170L1260 270V300H750Z" fill="#4a3a5e"/><path d="M750 275C830 215 890 260 970 235S1130 215 1260 262V300H750Z" fill="#2D2A2E"/></g>
+<rect x="770" y="236" width="400" height="55" fill="#19181A" fill-opacity=".6"/>
+<g transform="translate(790 262)"><rect width="360" height="6" rx="3" fill="#FCFCFA" fill-opacity=".25"/><rect class="pr" width="360" height="6" fill="#FF6188"/><rect x="115.2" y="0" width="64.8" height="6" fill="#A9DC76"/><rect x="288.0" y="0" width="35.99999999999999" height="6" fill="#78DCE8"/><circle class="h" cy="3" r="8" fill="#FCFCFA"/></g>
+<g class="t1"><rect x="958" y="80" width="198" height="38" rx="10" fill="#19181A" fill-opacity=".92"/><path d="M972 91l10 8-10 8zM983 91l10 8-10 8z" fill="#A9DC76"/><text x="1003" y="105" font-size="15" font-weight="600" fill="#FCFCFA">Sponsor skipped</text></g></g>
+<path class="sh" d="M1194 66C1212 130 1212 226 1194 290" fill="none" stroke="url(#xg)" stroke-width="5" stroke-linecap="round"/><path d="M1194 66C1212 130 1212 226 1194 290" fill="none" stroke="#AB9DF2" stroke-width="16" stroke-opacity=".12" stroke-linecap="round"/>
+<g class="ad" style="animation-delay:-0.0s"><g transform="translate(1262 118)"><rect x="-27" y="-17" width="54" height="34" rx="9" fill="#2D2A2E" stroke="#FC9867"/><text y="6" text-anchor="middle" font-size="16" font-weight="800" fill="#FC9867">AD</text></g></g><g class="ad" style="animation-delay:-1.5s"><g transform="translate(1262 226)"><rect x="-27" y="-17" width="54" height="34" rx="9" fill="#2D2A2E" stroke="#FC9867"/><text y="6" text-anchor="middle" font-size="16" font-weight="800" fill="#FC9867">AD</text></g></g><g class="ad" style="animation-delay:-3.0s"><g transform="translate(1262 172)"><rect x="-27" y="-17" width="54" height="34" rx="9" fill="#2D2A2E" stroke="#FC9867"/><text y="6" text-anchor="middle" font-size="16" font-weight="800" fill="#FC9867">AD</text></g></g></g>
+<path class="w2" fill="url(#sp)" fill-opacity=".28" d="M-320 358 q80.0 -24 160.0 0 q80.0 24 160.0 0 q80.0 -24 160.0 0 q80.0 24 160.0 0 q80.0 -24 160.0 0 q80.0 24 160.0 0 q80.0 -24 160.0 0 q80.0 24 160.0 0 q80.0 -24 160.0 0 q80.0 24 160.0 0 q80.0 -24 160.0 0 q80.0 24 160.0 0 V430 H-320 Z"/><path class="w1" fill="url(#sp)" d="M-320 386 q80.0 -18 160.0 0 q80.0 18 160.0 0 q80.0 -18 160.0 0 q80.0 18 160.0 0 q80.0 -18 160.0 0 q80.0 18 160.0 0 q80.0 -18 160.0 0 q80.0 18 160.0 0 q80.0 -18 160.0 0 q80.0 18 160.0 0 q80.0 -18 160.0 0 q80.0 18 160.0 0 V430 H-320 Z"/>
+</g></svg>

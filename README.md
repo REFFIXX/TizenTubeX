@@ -1,158 +1,185 @@
 <p align="center">
-  <img src=".github/assets/tizentubex-banner.png" alt="TizenTubeX — Defense-in-Depth Ad-Free 4K HDR YouTube for Samsung Tizen TVs" width="880" />
+  <a href="https://github.com/REFFIXX/TizenTubeX/releases/latest"><img src=".github/assets/hero.svg" width="100%" alt="TizenTubeX. YouTube on your TV, without the ads. No ads, SponsorBlock, 4K HDR, for Tizen 6 to 10."></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/REFFIXX/TizenTubeX/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v2.0.1-FF6188?style=for-the-badge&logo=github&logoColor=FCFCFA&labelColor=221F22" alt="Latest release v2.0.1" />
-  </a>
-  <a href="https://github.com/Apps2Samsung/tizen-community-packages">
-    <img src="https://img.shields.io/badge/Apps2Samsung-Community%20Catalog-78DCE8?style=for-the-badge&logo=samsung&logoColor=FCFCFA&labelColor=221F22" alt="Available in the Tizen Community Packages catalog" />
-  </a>
-  <img src="https://img.shields.io/badge/Samsung%20TV-Tizen%206%20--%2010-FFD866?style=for-the-badge&labelColor=221F22" alt="Samsung TV Tizen 6 through 10" />
-  <img src="https://img.shields.io/badge/License-GPL--3.0-A9DC76?style=for-the-badge&labelColor=221F22" alt="GPL-3.0 License" />
+  <b>Zero ads. Zero sponsors. Hardware 4K HDR.</b><br>
+  The YouTube TV you know, right beside the stock app on your Samsung TV.
 </p>
 
 <p align="center">
-  <strong>Zero ads. Zero sponsors. Hardware 4K HDR. Built for Samsung TVs.</strong><br />
-  TizenTubeX installs right beside stock YouTube, keeps the native YouTube TV interface, and signs in with your normal QR code.
+  <a href="https://github.com/REFFIXX/TizenTubeX/releases/latest"><img src="https://img.shields.io/github/v/release/REFFIXX/TizenTubeX?style=flat-square&label=release&color=FF6188&labelColor=221F22" alt="Latest release"></a>
+  <a href="https://github.com/REFFIXX/TizenTubeX/actions/workflows/build-release.yaml"><img src="https://img.shields.io/github/actions/workflow/status/REFFIXX/TizenTubeX/build-release.yaml?style=flat-square&label=build%20%26%20tests&labelColor=221F22" alt="Build and tests"></a>
+  <a href="https://github.com/REFFIXX/TizenTubeX/wiki/Install"><img src="https://img.shields.io/badge/Samsung%20TV-Tizen%206%20to%2010-FFD866?style=flat-square&labelColor=221F22" alt="Samsung TV, Tizen 6 to 10"></a>
+  <a href="https://github.com/Apps2Samsung/tizen-community-packages"><img src="https://img.shields.io/badge/Apps2Samsung-catalog-78DCE8?style=flat-square&labelColor=221F22" alt="In the Apps2Samsung catalog"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-A9DC76?style=flat-square&labelColor=221F22" alt="GPL-3.0"></a>
 </p>
 
----
+<p align="center">
+  <b><a href="#install">▶ Install</a></b> &nbsp;·&nbsp;
+  <a href="https://github.com/REFFIXX/TizenTubeX/releases/latest">Download</a> &nbsp;·&nbsp;
+  <a href="#remote">Remote</a> &nbsp;·&nbsp;
+  <a href="https://github.com/REFFIXX/TizenTubeX/wiki">Wiki</a> &nbsp;·&nbsp;
+  <a href="https://github.com/REFFIXX/TizenTubeX/wiki/FAQ">FAQ</a>
+</p>
 
-## Quick Start
+## Take a look
 
-The easiest way to install TizenTubeX is through [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) using the [Tizen Community Packages](https://github.com/Apps2Samsung/tizen-community-packages) catalog — no manual downloads needed.
+Press **Green** on the remote, and everything is one click away.
 
-1. On your TV, open **Apps** and type **`12345`** on the remote.
-2. Turn **Developer mode** ON, enter your computer's IP under **Host PC IP**, press **OK**, and restart the TV.
+<table>
+  <tr>
+    <td width="50%" valign="top"><a href="https://github.com/REFFIXX/TizenTubeX/wiki/Settings"><img src=".github/assets/settings.webp" alt="The TizenTubeX settings, over a playing video"></a><br><sub><b>Settings</b> · right on top of the video</sub></td>
+    <td width="50%" valign="top"><a href="https://github.com/REFFIXX/TizenTubeX/wiki/SponsorBlock-and-DeArrow"><img src=".github/assets/sponsorblock.webp" alt="SponsorBlock settings"></a><br><sub><b>SponsorBlock</b> · choose what to skip</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="https://github.com/REFFIXX/TizenTubeX/wiki/Picture-and-Sound"><img src=".github/assets/video-player.webp" alt="Video player settings"></a><br><sub><b>Video player</b> · quality, codec, HDR, and more</sub></td>
+    <td width="50%" valign="top"><a href="https://github.com/REFFIXX/TizenTubeX/wiki/Player-Features"><img src=".github/assets/sleep-timer.webp" alt="Sleep timer, from off to 120 minutes"></a><br><sub><b>Sleep timer</b> · good night</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="https://github.com/REFFIXX/TizenTubeX/wiki/Look-and-Feel"><img src=".github/assets/interface.webp" alt="User interface settings"></a><br><sub><b>Look and feel</b> · theme, sidebar, clock, and startup page</sub></td>
+    <td width="50%" valign="top"><a href="https://github.com/REFFIXX/TizenTubeX/wiki/Backup-and-Diagnostics"><img src=".github/assets/diagnostics.webp" alt="Diagnostics of the proxy, decoders, and services"></a><br><sub><b>Diagnostics</b> · see at once what works</sub></td>
+  </tr>
+</table>
+
+<sub>Real TizenTubeX menus, captured in a desktop browser. Film: <a href="https://peach.blender.org/">Big Buck Bunny</a>, © Blender Foundation, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>.</sub>
+
+## Features
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🛡️ Ads stopped in layers</h3>
+      Ads are removed <b>before YouTube on your TV sees them</b>, and again in the app. If one still slips into a video, it is muted and skipped.<br><br><a href="https://github.com/REFFIXX/TizenTubeX/wiki/Ad-Blocking">How it works →</a>
+    </td>
+    <td width="50%" valign="top">
+      <h3>⏭️ SponsorBlock</h3>
+      Skips sponsors, intros, and more. <b>Back</b> undoes a skip, a button jumps to the <b>highlight</b>, and you see how much <b>time you saved</b>.<br><br><a href="https://github.com/REFFIXX/TizenTubeX/wiki/SponsorBlock-and-DeArrow">Guide →</a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🎬 4K HDR, your way</h3>
+      Samsung's own Cobalt engine. Choose the resolution, <b>VP9, AV1, or H.264</b>, HDR on or off, and <b>5.1 sound</b>. A short note shows what is playing.<br><br><a href="https://github.com/REFFIXX/TizenTubeX/wiki/Picture-and-Sound">Guide →</a>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🏹 No more clickbait</h3>
+      <b>DeArrow</b> swaps shouting titles for honest ones, and thumbnails too if you like. <b>Return YouTube Dislike</b> brings the count back.<br><br><a href="https://github.com/REFFIXX/TizenTubeX/wiki/SponsorBlock-and-DeArrow">Guide →</a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>⚡ A better player</h3>
+      Speed up to 5x, <b>hold OK</b> for 2x, a <b>sleep timer</b>, a queue, chapters, a mini player, more subtitle languages, and resume that works.<br><br><a href="https://github.com/REFFIXX/TizenTubeX/wiki/Player-Features">Guide →</a>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🎨 Make it yours</h3>
+      Monokai Pro dark theme, your own colours, a sidebar in your order, a clock, hidden watched videos, and <b>Turbo Scroll</b> for a smooth 60 fps.<br><br><a href="https://github.com/REFFIXX/TizenTubeX/wiki/Look-and-Feel">Guide →</a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🛋️ Built for the sofa</h3>
+      Starts even when the TV wakes up with its clock in 1970. Phone casting stays connected, and the screensaver stays away while you watch.<br><br><a href="https://github.com/REFFIXX/TizenTubeX/wiki/How-It-Works">How it works →</a>
+    </td>
+    <td width="50%" valign="top">
+      <h3>👤 Still your YouTube</h3>
+      Sign in with the normal QR code. Your history, subscriptions, and <b>Who's watching?</b> all work, and the stock app stays untouched.<br><br><a href="https://github.com/REFFIXX/TizenTubeX/wiki/First-Steps">First steps →</a>
+    </td>
+  </tr>
+</table>
+
+## Install
+
+The easy way is [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) on your computer. No downloads by hand.
+
+1. On the TV, open **Apps** and type **`12345`** on the remote.
+2. Turn **Developer mode** on, enter your computer's address under **Host PC IP**, press **OK**, and restart the TV.
 3. Open **Apps2Samsung**, select your TV, search for **TizenTube**, open it, pick **TizenTubeX**, and click **Install**.
 
-TizenTubeX installs side-by-side with stock YouTube as `ttx2K8m4R9.TizenTubeX` and automatically starts its own local proxy on port `8211` when launched.
-
-| TV Version | What to Install |
+| Your TV | What you need |
 | :--- | :--- |
-| **Tizen 6 & 7** | Catalog app only (**TizenTubeX**). You're done! |
-| **Tizen 8, 9 & 10** | Catalog app — plus **TizenTubeX Starter** only if Cobalt doesn't start automatically. |
+| **Tizen 6 and 7** | **TizenTubeX**. That's all. |
+| **Tizen 8, 9, and 10** | **TizenTubeX**. Add **TizenTubeX Starter** only if the app does not start by itself. |
 
 <details>
-<summary><strong>Manual install from a <code>.wgt</code> release file</strong></summary>
+<summary><b>Install from a file</b></summary>
+<br>
 
-Download from the [latest release](https://github.com/REFFIXX/TizenTubeX/releases/latest) and use **Install a file...** in Apps2Samsung:
+Get the file from the [latest release](https://github.com/REFFIXX/TizenTubeX/releases/latest), and choose **Install a file...** in Apps2Samsung.
 
-- **`TizenTubeXCobalt.wgt`** — the main app (same package as the catalog). `latest.wgt` is an identical copy.
-- **`TizenTubeXStarter.wgt`** — only for **Tizen 8+** if Cobalt fails to open on its own.
+| File | Use it when |
+| :--- | :--- |
+| `TizenTubeXCobalt.wgt` | You want the app. `latest.wgt` is the same file. |
+| `TizenTubeXStarter.wgt` | You have Tizen 8 or newer, and the app does not start by itself. |
 
-If your TV rejects the starter, enable **Force Samsung Certificate** and **Partner Signing** in Apps2Samsung (launching another app requires the partner privilege).
+If the TV refuses the starter, turn on **Force Samsung Certificate** and **Partner Signing** in Apps2Samsung.
 
 </details>
 
----
+More help: [Install](https://github.com/REFFIXX/TizenTubeX/wiki/Install) · [First Steps](https://github.com/REFFIXX/TizenTubeX/wiki/First-Steps) · [Troubleshooting](https://github.com/REFFIXX/TizenTubeX/wiki/Troubleshooting)
 
-## What Makes TizenTubeX Different
+## Remote
 
-### Defense-in-Depth Ad Blocking
-Instead of relying on a single filter, TizenTubeX blocks ads at **every layer** of the stack:
-
-| Layer | How It Stops Ads |
+| Button | What it does |
 | :--- | :--- |
-| **Proxy Network Rules** | Drops ad domains (`doubleclick.net`, `googlesyndication.com`, `ads.youtube.com`, `ad.youtube.com`, `ads.google.com`, `imasdk.googleapis.com`, etc.), blocks ad-tracking paths (`/api/stats/ads`, `/pagead/`, `/ptracking`, `/get_midroll_info`, `/pcs/activeview`, `/youtubei/v1/ad_`), and stubs `/youtubei/v1/player/ad_break` to `{}` — while keeping BotGuard/PO-token (`jnn-pa.googleapis.com`) and Watch History working. |
-| **Proxy JSON Stripping** | Strips ad placements, ad slots, `adBreak*Params`, Shorts ads, enforcement messages, ad renderers, and `Sponsored` badges directly inside the proxy on `/youtubei/v1/player`, `/next`, `/browse`, `/search`, `/reel/reel_watch_sequence`, and `/get_watch` *before* YouTube sees them (4 MB safety cap; untouched bytes pass straight through when clean). |
-| **Client-Side Interception** | Hooks `JSON.parse`, `Response.prototype.json`, `window._yttv[*].JSON.parse`, and `JSON.stringify` (`isInlinePlaybackNoAd: true`) to remove 35 ad renderers, Premium upsell dialogs, Shorts ads, and `Sponsored` badges across `contents`, continuations, `actions`, `entries`, `header`, `engagementPanels`, and `onResponseReceivedCommands`. |
-| **Player Ad-Skipper Safety Net** | If a server-side stitched ad (SSAI) or brand-new ad format ever slips into playback, `adSkipper.js` immediately mutes, triggers skip, fast-forwards finite ads, and restores your original mute state when the video resumes. |
-| **Legacy WebView Parity** | The fallback proxy on port `8210` enforces the exact same ad domain/path blocks, `ad_break` stubbing, and JSON ad stripping as the Cobalt proxy on port `8211`. |
+| 🟢 **Green** | Opens **TizenTubeX Settings** |
+| 🔵 **Blue** | Opens **playback speed** |
+| 🔴 **Red** | Opens the **theme colours** |
+| **Hold OK** | Plays faster while you hold it (2x, or your choice) |
+| **0 – 9** | Jumps to 0% – 90% of the video |
+| **Left / Right** | Seeks 5 to 60 seconds on the progress bar |
+| **Back** | Undoes a SponsorBlock skip for 4.5 seconds. Otherwise, it goes back as always |
 
-### SponsorBlock & DeArrow
-- **Auto-skip or manual-skip** sponsors, intros, outros, self-promotions, interaction reminders, previews, non-music sections, and filler segments.
-- **Jump to Highlight** button right in the player controls.
-- **Instant Undo** — press **Back** within 4.5 seconds of an auto-skip to rewind right back.
-- **Time saved** — the SponsorBlock settings show how many segments were skipped and how much time that saved.
-- **DeArrow** replaces clickbait titles (and optionally thumbnails) using cached community data.
+## How it works
 
-### Picture, Audio & Playback
-- **Hardware 4K HDR** powered by Samsung's native Cobalt engine.
-- **Codec & Quality Control** — choose preferred resolution (`Best`, `Auto`, `2160p` down to `144p`), codec (`VP9`, `AV1`, `H.264`, or `Any`), resolution-vs-codec priority, HDR toggle, and optional **5.1 Dolby (EC-3)** surround audio.
-- **Playback Info HUD** — brief toast showing resolution, FPS, HDR, and codec when a video starts.
-- **Auto Frame Rate** (when supported by the Cobalt host bridge) with configurable pause delay.
-- **Sleep Timer** — pause after 15 to 120 minutes, or when the current video ends. Find it in the player's settings menu or under Video Player Settings.
-- **Resume Position Fix** — remembers where you left off even when opening stale Home tiles.
-- **Queue, Mini Player / PiP, Chapters, Subtitle Persistence & More Languages** (32 UI locales bundled, including English, Danish, German, Spanish, French, Japanese, and more).
-
-### Built for Living-Room Reliability
-- **Cold-Boot Ready (1970 Clock Fix)** — YouTube still boots cleanly even when a Samsung TV powers on with its clock stuck in 1970. Certificates clamp `notBefore` to Unix epoch `0` and automatically regenerate and persist once NTP syncs.
-- **Rock-Solid Phone Casting** — Fixed handshake timeout handling in the Tizen Node `< 13` HTTPS client so casting long-poll connections stay open instead of dropping every 15 seconds.
-- **Screensaver Suppression** — Automatically disables Samsung's TV screensaver during active playback and restores it on pause or exit.
-- **Return YouTube Dislike** — Displays community dislike counts right on the player button.
-- **Monokai Pro Dark Theme & Turbo Scroll Mode** — Optional sleek dark palette plus a zero-transition GPU mode for silky 60 fps browsing.
-- **Settings Backup, Restore & Diagnostics** — Save/restore your config directly through the local proxy, and inspect proxy health, hardware decoders (`AV1`, `VP9`, `HEVC`, `H.264`, `EC-3`, `Opus`), and API reachability from inside Settings.
-- **Full Who's Watching? & QR Sign-In** — Keep your profiles, or toggle profile prompts on startup/exit in Settings.
-
----
-
-## How It Works
-
-```text
-Samsung TV Remote / YouTube TV UI (Cobalt)
-                │
-                ▼
-     Local Proxy (:8211)  ──► Blocks ad domains & paths
-                │         ──► Stubs /youtubei/v1/player/ad_break
-                │         ──► Strips ads from /youtubei/v1/* JSON
-                │         ──► Injects TizenTubeX userscript into /tv
-                ▼
-   YouTube TV + TizenTubeX Mods
-     ├── adblock.js + adSkipper.js (client stripping + SSAI fallback)
-     ├── SponsorBlock + DeArrow + Return YouTube Dislike
-     └── 4K HDR / Codec picker, HUD, Theme, Speed, Resume & Diagnostics
+```mermaid
+flowchart LR
+  YT["YouTube"] --> P["Local proxy<br>on your TV, port 8211"]
+  P -->|"ads removed"| APP["YouTube TV<br>+ TizenTubeX"]
+  APP --> TV["4K HDR on your screen"]
+  AD["Ad servers"] -. "blocked" .-x P
 ```
 
----
+Everything runs on the TV. There is no server of ours in between. [Read more →](https://github.com/REFFIXX/TizenTubeX/wiki/How-It-Works)
 
-## Samsung Remote Controls
+<details>
+<summary><b>Every ad layer, in detail</b></summary>
+<br>
 
-| Button | Action |
+| Layer | How it stops ads |
 | :--- | :--- |
-| **Green** | Open **TizenTubeX Settings** (ad block, SponsorBlock, quality/codec, theme, backup, diagnostics) |
-| **Blue** | Open **Playback Speed** selector (customizable increments + `1.0001x` stutter fix) |
-| **Red** | Open **Theme Color Editor** |
-| **Hold OK** | Temporarily speed up playback (default `2x`, customizable) while watching |
-| **0 – 9** | Jump to `0%`–`90%` of the video (automatically ignored inside Search and text inputs) |
-| **Left / Right** | Configurable seek interval (`5s`–`60s`) when the progress bar is focused |
-| **Back** | Closes the startup splash screen; undoes a SponsorBlock auto-skip within 4.5 s; normal Back otherwise |
+| **Network rules** | The proxy drops ad domains (`doubleclick.net`, `googlesyndication.com`, `imasdk.googleapis.com`, and others) and ad-tracking paths, and answers `/youtubei/v1/player/ad_break` with an empty reply. Watch history and sign-in checks keep working. |
+| **Data filter** | The proxy takes ad placements, ad slots, Shorts ads, and `Sponsored` tiles out of YouTube's answers for the player, Home, Search, and Shorts. |
+| **In the app** | A second filter removes ad tiles and Premium prompts from everything the app reads. |
+| **Ad skipper** | If an ad is stitched into the video itself, it is muted and skipped, and your sound comes back after it. |
+| **Legacy proxy** | The fallback on port `8210` follows the same rules. |
 
----
+</details>
 
 ## Troubleshooting
 
-| Issue | Fix |
+| Problem | Try this |
 | :--- | :--- |
-| **Signing in** | Use YouTube's built-in QR code or `yt.be/activate`. Profiles stay on **Who's watching?** unless turned off in Settings. |
-| **Tizen 8, 9, or 10 stops before YouTube opens** | Install `TizenTubeXStarter.wgt`, open **TizenTubeX Starter** to wake the proxy on `:8211`, then launch TizenTubeX. |
-| **Starter fails to install** | Turn on **Force Samsung Certificate** and **Partner Signing** in Apps2Samsung, then reinstall. |
-| **DNS lookup hangs on TV** | The proxy falls back automatically. To specify your own resolver, set `TTX_FALLBACK_DNS` in the service environment. |
-| **Check health or move settings** | Press **Green** → **Diagnostics** or **Backup & Restore**. |
+| **Tizen 8, 9, or 10 stops before YouTube opens** | Install `TizenTubeXStarter.wgt`, open **TizenTubeX Starter**, and then open TizenTubeX. |
+| **The TV refuses the starter** | Turn on **Force Samsung Certificate** and **Partner Signing** in Apps2Samsung, and install it again. |
+| **Signing in** | Use the QR code on the TV, or `yt.be/activate`. |
+| **HDR looks too dark** | **Green** → **Video Player Settings** → turn **Allow HDR** off. |
+| **Something else** | **Green** → **Diagnostics** shows what works. Then see the [wiki](https://github.com/REFFIXX/TizenTubeX/wiki/Troubleshooting). |
 
-More details live in the [installation guide](docs/README.md).
+## Build it yourself
 
----
-
-## Build from Source
-
-Requires [Node.js](https://nodejs.org/).
+You need [Node.js](https://nodejs.org/). Build first, because the tests check the built files.
 
 ```bash
-npm test
 npm run build:wgt
+npm test
 ```
 
-Packages are written to:
-- `release/TizenTubeXCobalt.wgt` (and `release/latest.wgt`)
-- `release/TizenTubeXStarter.wgt`
+The packages are in `release/`. See [Build and Contribute](https://github.com/REFFIXX/TizenTubeX/wiki/Build-and-Contribute).
 
----
+## Thanks
 
-## Credits & License
+To [Reis Can](https://github.com/reisxd) for [TizenTube](https://github.com/reisxd/TizenTube), which this is a fork of, and to [SponsorBlock](https://sponsor.ajay.app/), [DeArrow](https://dearrow.ajay.app/), [Return YouTube Dislike](https://returnyoutubedislike.com/), and [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung).
 
-Forked from [TizenTube](https://github.com/reisxd/TizenTube) by Reis Can and maintained by [REFFIXX](https://github.com/REFFIXX). Distributed via [Tizen Community Packages](https://github.com/Apps2Samsung/tizen-community-packages) for Apps2Samsung.
-
-Licensed under the [GNU General Public License v3.0](./LICENSE).
+TizenTubeX is made by [REFFIXX](https://github.com/REFFIXX) under the [GPL-3.0](LICENSE). It is not made or supported by Google, YouTube, or Samsung.

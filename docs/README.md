@@ -36,8 +36,8 @@ The current release does not include a separate old-Tizen or custom-proxy packag
 ## Build locally
 
 ```bash
-npm test
 npm run build:wgt
+npm test
 ```
 
 Outputs `release/TizenTubeXCobalt.wgt` and `release/TizenTubeXStarter.wgt`.
