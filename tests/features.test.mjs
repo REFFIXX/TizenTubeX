@@ -12,7 +12,7 @@ globalThis.document = { querySelector: () => null, addEventListener: () => {}, r
 
 const { selectBestQuality, shouldLockChosenQuality } = await import('../mods/features/preferredVideoQuality.js');
 const { formatPlaybackStats } = await import('../mods/features/playbackInfoHud.js');
-const { formatCompactCount } = await import('../mods/features/returnYouTubeDislike.js');
+const { formatCompactCount, showInDescription, showInButtonLabel } = await import('../mods/features/returnYouTubeDislike.js');
 const { createScreensaverController } = await import('../mods/features/screensaverSuppression.js');
 const { isHdrFormat } = await import('../mods/features/hdr.js');
 const { recordPosition, applyRememberedPosition, shouldAttachPlayhead } = await import('../mods/features/resumePosition.js');
@@ -441,4 +441,55 @@ test('createAdSkipper mutes, skips, fast-forwards active ads, and restores origi
   assert.equal(video.muted, true);
 });
 
+// Just enough of the DOM for the dislike count
+class FakeNode {
+  constructor(tag, { key = null, text = '', children = [] } = {}) {
+    this.tag = tag; this.attrs = key ? { idomkey: key } : {}; this.text = text; this.children = []; this.style = {}; this.names = new Set();
+    this.classList = { add: n => this.names.add(n) };
+    children.forEach(c => this.appendChild(c));
+  }
+  set className(v) { this.names = new Set(v.split(' ')); }
+  get textContent() { return this.text + this.children.map(c => c.textContent).join(''); }
+  set textContent(v) { this.text = v; this.children = []; }
+  get nextSibling() { const all = this.parentElement.children; return all[all.indexOf(this) + 1] || null; }
+  appendChild(c) { return this.insertBefore(c, null); }
+  insertBefore(c, ref) { c.parentElement = this; this.children.splice(ref ? this.children.indexOf(ref) : this.children.length, 0, c); return c; }
+  setAttribute(k, v) { this.attrs[k] = v; }
+  removeAttribute(k) { delete this.attrs[k]; }
+  cloneNode() { return new FakeNode(this.tag, { key: this.attrs.idomkey, text: this.text, children: this.children.map(c => c.cloneNode()) }); }
+  querySelector(sel) {
+    const key = /idomkey="([^"]+)"/.exec(sel)?.[1];
+    for (const c of this.children) {
+      if (key ? c.attrs.idomkey === key : sel[0] === '.' ? c.names.has(sel.slice(1)) : c.tag === sel) return c;
+      const deep = c.querySelector(sel);
+      if (deep) return deep;
+    }
+    return null;
+  }
+}
+const fakeHeader = (...facts) => new FakeNode('header', { children: [new FakeNode('div', { children: facts.map(([n, l], i) =>
+  new FakeNode('div', { key: `factoid-${i}`, children: [new FakeNode('b', { text: n }), new FakeNode('i', { text: l })] })) })] });
+const factTexts = header => header.children[0].children.map(f => f.children.map(c => c.textContent).join(' '));
 
+test('dislikes are shown once, right after the likes in the description', () => {
+  const header = fakeHeader(['111K', 'Likes'], ['23M', 'Views'], ['2014', 'Nov 10']);
+  assert.equal(showInDescription(header, '19K', 'Dislikes'), true);
+  showInDescription(header, '20K', 'Dislikes');
+  assert.deepEqual(factTexts(header), ['111K Likes', '20K Dislikes', '23M Views', '2014 Nov 10']);
+  assert.equal(header.children[0].style.flexWrap, 'nowrap');
+
+  const hiddenLikes = fakeHeader(['23M', 'Views'], ['2014', 'Nov 10']);
+  showInDescription(hiddenLikes, '19K', 'Dislikes');
+  assert.deepEqual(factTexts(hiddenLikes), ['19K Dislikes', '23M Views', '2014 Nov 10']);
+  assert.equal(showInDescription(new FakeNode('header'), '19K', 'Dislikes'), false);
+});
+
+test('the dislike button shows its count in the label, and nothing without a label', () => {
+  globalThis.document.createElement = tag => new FakeNode(tag);
+  const button = new FakeNode('yt-icon-button', { children: [new FakeNode('yt-formatted-string', { text: 'Dislike' })] });
+  showInButtonLabel(button, '19K');
+  showInButtonLabel(button, '19K');
+  assert.equal(button.textContent, 'Dislike 19K');
+  assert.equal(showInButtonLabel(new FakeNode('yt-icon-button'), '19K'), false);
+  delete globalThis.document.createElement;
+});

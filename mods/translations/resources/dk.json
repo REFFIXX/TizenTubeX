@@ -330,6 +330,7 @@
         }
     },
     "player": {
+        "dislikes": "Dislikes",
         "playbackSpeed": {
             "title": "Afspilningshastighed",
             "button": "Hastighedskontrol",
