@@ -116,7 +116,7 @@ class ReturnYouTubeDislikeHandler {
             if (hasCandidateAncestor) continue;
 
             const label = el.getAttribute('aria-label') || el.querySelector('[aria-label]')?.getAttribute('aria-label') || '';
-            const hasDislikeIcon = Boolean(el.querySelector('[icon*="DISLIKE"], [idomkey*="dislike" i]'));
+            const hasDislikeIcon = Boolean(el.querySelector('[icon*="DISLIKE"], [idomkey*="dislike"], [idomkey*="Dislike"]'));
             if (!/dislike/i.test(label) && !hasDislikeIcon) continue;
 
             let badge = el.querySelector('.ttx-ryd-count');

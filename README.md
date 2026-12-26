@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/REFFIXX/TizenTubeX/releases/latest">
-    <img src="https://img.shields.io/badge/Release-v2.0.0-FF6188?style=for-the-badge&logo=github&logoColor=FCFCFA&labelColor=221F22" alt="Latest release v2.0.0" />
+    <img src="https://img.shields.io/badge/Release-v2.0.1-FF6188?style=for-the-badge&logo=github&logoColor=FCFCFA&labelColor=221F22" alt="Latest release v2.0.1" />
   </a>
   <a href="https://github.com/Apps2Samsung/tizen-community-packages">
     <img src="https://img.shields.io/badge/Apps2Samsung-Community%20Catalog-78DCE8?style=for-the-badge&logo=samsung&logoColor=FCFCFA&labelColor=221F22" alt="Available in the Tizen Community Packages catalog" />
@@ -51,7 +51,7 @@ If your TV rejects the starter, enable **Force Samsung Certificate** and **Partn
 
 ## What Makes TizenTubeX Different
 
-### Defense-in-Depth Ad Blocking (New in v2.0.0)
+### Defense-in-Depth Ad Blocking
 Instead of relying on a single filter, TizenTubeX blocks ads at **every layer** of the stack:
 
 | Layer | How It Stops Ads |
@@ -66,6 +66,7 @@ Instead of relying on a single filter, TizenTubeX blocks ads at **every layer** 
 - **Auto-skip or manual-skip** sponsors, intros, outros, self-promotions, interaction reminders, previews, non-music sections, and filler segments.
 - **Jump to Highlight** button right in the player controls.
 - **Instant Undo** — press **Back** within 4.5 seconds of an auto-skip to rewind right back.
+- **Time saved** — the SponsorBlock settings show how many segments were skipped and how much time that saved.
 - **DeArrow** replaces clickbait titles (and optionally thumbnails) using cached community data.
 
 ### Picture, Audio & Playback
@@ -73,6 +74,7 @@ Instead of relying on a single filter, TizenTubeX blocks ads at **every layer** 
 - **Codec & Quality Control** — choose preferred resolution (`Best`, `Auto`, `2160p` down to `144p`), codec (`VP9`, `AV1`, `H.264`, or `Any`), resolution-vs-codec priority, HDR toggle, and optional **5.1 Dolby (EC-3)** surround audio.
 - **Playback Info HUD** — brief toast showing resolution, FPS, HDR, and codec when a video starts.
 - **Auto Frame Rate** (when supported by the Cobalt host bridge) with configurable pause delay.
+- **Sleep Timer** — pause after 15 to 120 minutes, or when the current video ends. Find it in the player's settings menu or under Video Player Settings.
 - **Resume Position Fix** — remembers where you left off even when opening stale Home tiles.
 - **Queue, Mini Player / PiP, Chapters, Subtitle Persistence & More Languages** (32 UI locales bundled, including English, Danish, German, Spanish, French, Japanese, and more).
 

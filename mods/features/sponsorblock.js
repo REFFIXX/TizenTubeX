@@ -1,5 +1,5 @@
 import sha256 from '../tiny-sha256.js';
-import { configRead } from '../config.js';
+import { configRead, configWrite } from '../config.js';
 import { showToast } from '../ui/ytUI.js';
 import { t } from 'i18next';
 
@@ -63,6 +63,18 @@ export function shouldAcceptUndoKey(keyCode, undoState, now = Date.now()) {
   if (!undoState || !undoState.uuid) return false;
   if (!UNDO_KEY_CODES.has(keyCode)) return false;
   return now <= undoState.expiresAt;
+}
+
+export function formatSavedTime(totalSeconds) {
+  const minutes = Math.floor((Number(totalSeconds) || 0) / 60);
+  const hours = Math.floor(minutes / 60);
+  return hours > 0 ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
+}
+
+function recordSkip(seconds) {
+  if (!(seconds > 0)) return;
+  configWrite('sponsorBlockSkipCount', (configRead('sponsorBlockSkipCount') || 0) + 1);
+  configWrite('sponsorBlockSecondsSaved', Math.round((configRead('sponsorBlockSecondsSaved') || 0) + seconds));
 }
 
 class SponsorBlockHandler {
@@ -366,6 +378,7 @@ class SponsorBlockHandler {
       }
 
       this.armUndoWindow(segment.UUID, this.video.currentTime, skipName);
+      if (!wasSkippedBefore) recordSkip(end - this.video.currentTime);
 
       if (this.video.duration - end < 1) {
         this.undoneSegments.add(segment.UUID);

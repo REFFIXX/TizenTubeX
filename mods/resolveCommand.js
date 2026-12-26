@@ -1,6 +1,6 @@
 import { configWrite, configRead, configReplaceAll, configReset } from './config.js';
 import { enablePip, cleanupPip } from './features/pictureInPicture.js';
-import modernUI, { optionShow } from './ui/settings.js';
+import modernUI, { optionShow, sleepTimerMenu } from './ui/settings.js';
 import { speedSettings } from './ui/speedUI.js';
 import { showToast, buttonItem, showModal, QrCodeRenderer, overlayPanelItemListRenderer, overlayMessageRenderer } from './ui/ytUI.js';
 import checkForUpdates from './features/updater.js';
@@ -244,6 +244,20 @@ export function patchResolveCommand() {
                             );
                         }
 
+                        if (!hasPopupCustomAction(items, 'SLEEP_TIMER_SHOW')) {
+                            items.push(
+                                buttonItem(
+                                    { title: t('settings.options.videoPlayer.options.sleepTimer.title') },
+                                    { icon: 'TIMER' }, [
+                                    {
+                                        customAction: {
+                                            action: 'SLEEP_TIMER_SHOW'
+                                        }
+                                    }
+                                ])
+                            );
+                        }
+
                         if (!hasPopupCustomAction(items, 'TT_SETTINGS_SHOW')) {
                             items.push(
                                 buttonItem(
@@ -332,6 +346,12 @@ function customAction(action, parameters) {
         case 'TT_SETTINGS_SHOW':
             modernUI();
             break;
+        case 'SLEEP_TIMER_SHOW': {
+            const menu = sleepTimerMenu();
+            const current = menu.options.findIndex(option => option.value === configRead('sleepTimer'));
+            optionShow(Object.assign({ selectedIndex: Math.max(0, current) }, menu), false);
+            break;
+        }
         case 'TT_SPEED_SETTINGS_SHOW':
             speedSettings();
             break;

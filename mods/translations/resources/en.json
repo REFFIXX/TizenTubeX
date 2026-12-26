@@ -25,7 +25,8 @@
                         "music_offtopic": "Skip Off-Topic Music Segments",
                         "highlights": "Enable Highlights"
                     },
-                    "showSBToasts": "Show SponsorBlock Toasts"
+                    "showSBToasts": "Show SponsorBlock Toasts",
+                    "stats": "{{skips}} segments skipped, {{time}} saved"
                 }
             },
             "dearrow": {
@@ -128,7 +129,16 @@
                     "qualityAuto": "Auto",
                     "playbackInfoHud": "Show Playback Info HUD",
                     "returnYouTubeDislike": "Show Return YouTube Dislike Count",
-                    "hideRelatedVideosPlayer": "Hide Related Videos"
+                    "hideRelatedVideosPlayer": "Hide Related Videos",
+                    "sleepTimer": {
+                        "title": "Sleep Timer",
+                        "subtitle": "Pause playback after a while, or when the current video ends",
+                        "off": "Off",
+                        "endOfVideo": "End of Video",
+                        "set": "Playback pauses in {{count}} minutes.",
+                        "warning": "Playback pauses in 1 minute.",
+                        "paused": "Playback paused. Good night!"
+                    }
                 }
             },
             "time": {

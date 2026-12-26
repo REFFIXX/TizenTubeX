@@ -121,6 +121,9 @@ const AD_RENDERER_KEYS = [
   'inPlayerAdLayoutRenderer'
 ];
 
+// Items carry one to three keys, so checking those beats probing every known renderer name.
+const AD_RENDERER_SET = new Set(AD_RENDERER_KEYS);
+
 const AD_BADGE_STYLES = new Set([
   'BADGE_STYLE_TYPE_AD',
   'BADGE_STYLE_TYPE_SPONSORED'
@@ -191,8 +194,8 @@ function isAdOrPromoItem(elm, adBlockEnabled, blockUpsells, signinReminderEnable
   }
 
   if (adBlockEnabled) {
-    for (let i = 0; i < AD_RENDERER_KEYS.length; i++) {
-      if (elm[AD_RENDERER_KEYS[i]]) return true;
+    for (const key in elm) {
+      if (AD_RENDERER_SET.has(key) && elm[key]) return true;
     }
     const tileBadges = elm.tileRenderer?.metadata?.tileMetadataRenderer?.badges;
     if (Array.isArray(tileBadges)) {
@@ -958,6 +961,19 @@ function handlePreviews(items) {
   }
 }
 
+// The API returns submissions best first; the first one only counts when it is locked or not voted down.
+export function pickTrustedSubmission(submissions) {
+  const best = Array.isArray(submissions) ? submissions[0] : null;
+  if (!best) return null;
+  return best.locked === true || best.votes >= 0 ? best : null;
+}
+
+// A ">" in front of a word is a DeArrow formatter hint, not part of the title.
+export function cleanDeArrowTitle(title) {
+  if (typeof title !== 'string') return '';
+  return title.replace(/(^|\s)>(\S)/g, '$1$2').trim();
+}
+
 function deArrowify(items) {
   if (!configRead('enableDeArrow')) return;
   const replaceThumbnails = configRead('enableDeArrowThumbnails');
@@ -972,22 +988,21 @@ function deArrowify(items) {
 
     fetchDeArrowCached(videoID).then(data => {
       if (!data) return;
-      if (Array.isArray(data.titles) && data.titles.length > 0) {
-        const mostVoted = data.titles.reduce((max, title) => (max.votes > title.votes ? max : title));
-        if (mostVoted?.title) {
-          if (item.tileRenderer?.metadata?.tileMetadataRenderer?.title) {
-            item.tileRenderer.metadata.tileMetadataRenderer.title.simpleText = mostVoted.title;
-          } else if (item.lockupViewModel?.metadata?.lockupMetadataViewModel?.title) {
-            item.lockupViewModel.metadata.lockupMetadataViewModel.title.content = mostVoted.title;
-          }
+      const bestTitle = pickTrustedSubmission(data.titles);
+      const newTitle = bestTitle && !bestTitle.original ? cleanDeArrowTitle(bestTitle.title) : '';
+      if (newTitle) {
+        if (item.tileRenderer?.metadata?.tileMetadataRenderer?.title) {
+          item.tileRenderer.metadata.tileMetadataRenderer.title.simpleText = newTitle;
+        } else if (item.lockupViewModel?.metadata?.lockupMetadataViewModel?.title) {
+          item.lockupViewModel.metadata.lockupMetadataViewModel.title.content = newTitle;
         }
       }
 
-      if (replaceThumbnails && Array.isArray(data.thumbnails) && data.thumbnails.length > 0) {
-        const mostVotedThumbnail = data.thumbnails.reduce((max, thumbnail) => (max.votes > thumbnail.votes ? max : thumbnail));
-        if (typeof mostVotedThumbnail?.timestamp === 'number' && !mostVotedThumbnail.original) {
+      if (replaceThumbnails) {
+        const bestThumbnail = pickTrustedSubmission(data.thumbnails);
+        if (typeof bestThumbnail?.timestamp === 'number' && !bestThumbnail.original) {
           const thumbObj = {
-            url: `https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=${videoID}&time=${mostVotedThumbnail.timestamp}`,
+            url: `https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=${videoID}&time=${bestThumbnail.timestamp}`,
             width: 1280,
             height: 720
           };

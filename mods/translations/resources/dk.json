@@ -22,7 +22,8 @@
                         "music_offtopic": "Spring Segmenter uden Musik Over (gælder kun musikvideoer)",
                         "highlights": "Aktivér Højdepunkter"
                     },
-                    "showSBToasts": "Vis SponsorBlock-beskeder"
+                    "showSBToasts": "Vis SponsorBlock-beskeder",
+                    "stats": "{{skips}} segmenter sprunget over, {{time}} sparet"
                 }
             },
             "dearrow": {
@@ -125,7 +126,16 @@
                     },
                     "qualityBest": "Bedst tilgængelig",
                     "playbackInfoHud": "Vis Afspilningsinfo-HUD",
-                    "returnYouTubeDislike": "Vis Return YouTube Dislike-tæller"
+                    "returnYouTubeDislike": "Vis Return YouTube Dislike-tæller",
+                    "sleepTimer": {
+                        "title": "Sleeptimer",
+                        "subtitle": "Sæt afspilningen på pause efter et stykke tid, eller når videoen slutter",
+                        "off": "Fra",
+                        "endOfVideo": "Når videoen slutter",
+                        "set": "Afspilningen sættes på pause om {{count}} minutter.",
+                        "warning": "Afspilningen sættes på pause om 1 minut.",
+                        "paused": "Afspilningen er sat på pause. Godnat!"
+                    }
                 }
             },
             "uiSettings": {

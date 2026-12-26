@@ -7,8 +7,9 @@ const SKIP_BUTTON_SELECTORS = [
     '.ytp-skip-ad-button',
     '.ytp-ad-skip-button-modern',
     '.ytp-ad-skip-button-slot button',
-    '[class*="skip-ad" i] button',
-    '[class*="ad-skip" i] button'
+    // No "i" flag: engines without it reject the whole selector list
+    '[class*="skip-ad"] button',
+    '[class*="ad-skip"] button'
 ].join(', ');
 
 export function isAdCurrentlyPlaying(player) {

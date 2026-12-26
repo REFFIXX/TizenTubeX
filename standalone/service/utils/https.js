@@ -44,6 +44,16 @@ function authorizationMessage(authorizationError) {
 var Writable = stream.Writable;
 var PassThrough = stream.PassThrough;
 
+// Last resumable TLS session per upstream. Only fully authorized sessions are kept, so one opened
+// while the clock was wrong is never reused after it syncs.
+var tlsSessions = {};
+
+function rememberSession(key, secure, session) {
+    if (session && session.length && secure.authorized === true) {
+        tlsSessions[key] = session;
+    }
+}
+
 function copyHeaders(headers) {
     var result = {};
 
@@ -591,6 +601,15 @@ ClientRequest.prototype.connectWithHost = function (connectHost, serverHostname,
             tlsOptions.secureProtocol = self.options.secureProtocol;
         }
 
+        var sessionKey = null;
+        if (rejectUnauthorized && tlsOptions.servername && self.options.ca === undefined &&
+            self.options.cert === undefined && self.options.pfx === undefined) {
+            sessionKey = tlsOptions.servername + ":" + port;
+            if (tlsSessions[sessionKey]) {
+                tlsOptions.session = tlsSessions[sessionKey];
+            }
+        }
+
         var secure;
 
         try {
@@ -601,6 +620,12 @@ ClientRequest.prototype.connectWithHost = function (connectHost, serverHostname,
         }
 
         self.socket = secure;
+
+        if (sessionKey) {
+            secure.on("session", function (session) {
+                rememberSession(sessionKey, secure, session);
+            });
+        }
 
         secure.once("secureConnect", function () {
             self.clearConnectTimer();
@@ -619,12 +644,19 @@ ClientRequest.prototype.connectWithHost = function (connectHost, serverHostname,
                 }
             }
 
+            if (sessionKey && typeof secure.getSession === "function") {
+                rememberSession(sessionKey, secure, secure.getSession());
+            }
+
             self.installSocket();
             self.secureConnected = true;
             self.sendRequest();
         });
 
         secure.on("error", function (error) {
+            if (sessionKey && !self.secureConnected) {
+                delete tlsSessions[sessionKey];
+            }
             self.fail(error);
         });
 

@@ -153,6 +153,26 @@ function decompressBody(buffer, contentEncoding, callback) {
     callback(null, buffer);
 }
 
+function clientAcceptsGzip(headers) {
+    const value = String((headers && headers['accept-encoding']) || '').toLowerCase();
+    return value.split(',').some(part => {
+        const bits = part.trim().split(';');
+        if (bits[0].trim() !== 'gzip') return false;
+        return !/^\s*q\s*=\s*0(\.0*)?\s*$/.test(bits[1] || '');
+    });
+}
+
+// The upstream leg's connection handling must not leak to the client leg.
+function dropConnectionHeaders(headers) {
+    Object.keys(headers).forEach(key => {
+        const lower = key.toLowerCase();
+        if (lower === 'connection' || lower === 'keep-alive' || lower === 'proxy-connection') {
+            delete headers[key];
+        }
+    });
+    return headers;
+}
+
 function stripConditionalRequestHeaders(headers) {
     const cleaned = {};
     Object.keys(headers || {}).forEach(key => {
@@ -398,8 +418,7 @@ function startServer(options) {
             response.writeHead(200, {
                 'content-type': 'application/json; charset=utf-8',
                 'cache-control': 'no-store',
-                'content-length': '2',
-                'connection': 'close'
+                'content-length': '2'
             });
             return response.end('{}');
         }
@@ -407,8 +426,7 @@ function startServer(options) {
         if (isBlockedAdPath(pathname)) {
             response.writeHead(204, {
                 'cache-control': 'no-store',
-                'content-length': '0',
-                'connection': 'close'
+                'content-length': '0'
             });
             return response.end();
         }
@@ -418,6 +436,9 @@ function startServer(options) {
         const reqHeaders = (isTvPath || isJsonAdStripPath)
             ? stripConditionalRequestHeaders(request.headers)
             : Object.assign({}, request.headers);
+        if (isJsonAdStripPath && clientAcceptsGzip(request.headers)) {
+            reqHeaders['accept-encoding'] = 'gzip';
+        }
 
         const allowDateSkew = nowFn() < MIN_VALID_EPOCH;
         const useCustomHttps = upstreamHttpsModule === https;
@@ -437,7 +458,7 @@ function startServer(options) {
             targetResponse.on('error', () => {
                 try { response.destroy(); } catch (_) { }
             });
-            const headers = Object.assign({}, targetResponse.headers);
+            const headers = dropConnectionHeaders(Object.assign({}, targetResponse.headers));
             const contentType = String(headers['content-type'] || headers['Content-Type'] || '').toLowerCase();
             const shouldInjectHtml = isTvPath && targetResponse.statusCode === 200 && contentType.indexOf('text/html') !== -1;
             const declaredLen = parseInt(String(headers['content-length'] || headers['Content-Length'] || '0'), 10);
@@ -483,7 +504,7 @@ function startServer(options) {
                     const rawBuf = Buffer.concat(jsonChunks);
                     const enc = headers['content-encoding'] || headers['Content-Encoding'] || '';
                     decompressBody(rawBuf, enc, (err, decodedBuf) => {
-                        if (err) {
+                        if (err || decodedBuf.length > adRules.MAX_JSON_STRIP_BYTES) {
                             response.writeHead(targetResponse.statusCode, headers);
                             return response.end(rawBuf);
                         }
@@ -506,7 +527,6 @@ function startServer(options) {
                         });
                         headers['content-encoding'] = 'identity';
                         headers['content-length'] = Buffer.byteLength(result.text, 'utf8');
-                        headers['connection'] = 'close';
                         response.writeHead(targetResponse.statusCode, headers);
                         response.end(result.text);
                     });
@@ -620,34 +640,48 @@ function startServer(options) {
         request.pipe(targetRequest);
     }
 
-    function mitm(hostname, port, clientSocket, initialData) {
-        clientSocket.on('error', () => {
-            try { clientSocket.destroy(); } catch (_) { }
-        });
+    const mitmServers = {};
 
+    // One TLS server per host: building a secure context per connection is slow on TV hardware
+    // and gives every connection its own ticket keys, so the client could never resume a session.
+    function getMitmServer(hostname, port) {
         const hostCert = getValidHostCertificate(hostname);
+        const cacheKey = `${hostname}:${port}`;
+        const cached = mitmServers[cacheKey];
+        if (cached && cached.cert === hostCert.cert) {
+            return cached.tlsServer;
+        }
 
-        clientSocket.write(
-            'HTTP/1.1 200 Connection Established\r\n\r\n'
-        );
-
+        const httpServer = http.createServer((request, response) => {
+            handleMitmHttpRequest(hostname, port, request, response);
+        });
         const tlsServer = new tls.Server(hostCert);
 
         tlsServer.on('secureConnection', clientTlsSocket => {
             clientTlsSocket.on('error', () => {
                 try { clientTlsSocket.destroy(); } catch (_) { }
             });
-
-            const httpServer = http.createServer((request, response) => {
-                handleMitmHttpRequest(hostname, port, request, response);
-            });
-
             httpServer.emit('connection', clientTlsSocket);
         });
 
-        tlsServer.on('tlsClientError', () => {
+        tlsServer.on('tlsClientError', (err, clientTlsSocket) => {
+            try { clientTlsSocket.destroy(); } catch (_) { }
+        });
+
+        mitmServers[cacheKey] = { cert: hostCert.cert, tlsServer };
+        return tlsServer;
+    }
+
+    function mitm(hostname, port, clientSocket, initialData) {
+        clientSocket.on('error', () => {
             try { clientSocket.destroy(); } catch (_) { }
         });
+
+        const tlsServer = getMitmServer(hostname, port);
+
+        clientSocket.write(
+            'HTTP/1.1 200 Connection Established\r\n\r\n'
+        );
 
         if (initialData && initialData.length) {
             clientSocket.unshift(initialData);
@@ -779,6 +813,7 @@ function startServer(options) {
 startServer.isBlockedHost = isBlockedHost;
 startServer.isBlockedAdPath = isBlockedAdPath;
 startServer.isLoopbackAddress = isLoopbackAddress;
+startServer.clientAcceptsGzip = clientAcceptsGzip;
 startServer.stripConditionalRequestHeaders = stripConditionalRequestHeaders;
 startServer.injectUserScriptTag = injectUserScriptTag;
 startServer.isCertificateValidAt = isCertificateValidAt;

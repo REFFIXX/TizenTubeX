@@ -34,3 +34,4 @@ import "./ui/clock.js";
 import "./features/playbackInfoHud.js";
 import "./features/returnYouTubeDislike.js";
 import "./features/screensaverSuppression.js";
+import "./features/sleepTimer.js";

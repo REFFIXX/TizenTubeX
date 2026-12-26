@@ -106,6 +106,17 @@ var AD_BADGE_STYLES = {
 
 var AD_BADGE_LABEL_RE = /^(ad|sponsored)$/i;
 
+// Every rule below needs one of these in the raw text, so a miss means parsing cannot change anything.
+var AD_MARKER_RE = new RegExp([
+    '"(?:' + AD_RENDERER_KEYS.join('|') + ')"',
+    '"(?:adPlacements|playerAds|adSlots|adBreakHeartbeatParams|adBreakParams|adNextParams)"',
+    '"(?:enforcementMessageViewModel|bkaEnforcementMessageViewModel|adClientParams)"',
+    'BADGE_STYLE_TYPE_(?:AD|SPONSORED)"',
+    '"\\s*(?:ad|sponsored)\\s*"',
+    // Escaped ASCII letters could spell any of the above; YouTube only escapes punctuation
+    '\\\\u00[4-7]'
+].join('|'), 'i');
+
 var MAX_JSON_STRIP_BYTES = 4 * 1024 * 1024;
 
 function isBlockedHost(hostname) {
@@ -196,8 +207,8 @@ function hasAdBadgeInLockup(lvm) {
 function isAdItem(elm) {
     if (!elm || typeof elm !== 'object') return false;
 
-    for (var k = 0; k < AD_RENDERER_KEYS.length; k++) {
-        if (elm[AD_RENDERER_KEYS[k]]) return true;
+    for (var k in elm) {
+        if (AD_RENDERER_SET[k] === true && elm[k]) return true;
     }
 
     var tileBadges = elm.tileRenderer &&
@@ -300,7 +311,7 @@ function walkAndStripAds(node, depth) {
     var keys = Object.keys(node);
     for (var j = 0; j < keys.length; j++) {
         var key = keys[j];
-        if (SKIP_WALK_KEYS[key]) continue;
+        if (SKIP_WALK_KEYS[key] === true) continue;
         if (walkAndStripAds(node[key], depth + 1)) {
             dirty = true;
         }
@@ -346,6 +357,9 @@ function stripAdsFromJsonObject(data) {
 
 function stripAdsFromJsonString(jsonText) {
     if (typeof jsonText !== 'string' || !jsonText.length) {
+        return { text: jsonText, modified: false };
+    }
+    if (!AD_MARKER_RE.test(jsonText)) {
         return { text: jsonText, modified: false };
     }
     var trimmed = jsonText;

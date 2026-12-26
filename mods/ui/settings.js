@@ -2,6 +2,32 @@ import { configRead } from '../config.js';
 import { showModal, buttonItem, overlayPanelItemListRenderer } from './ytUI.js';
 import { t } from 'i18next';
 import resolveCommand from '../resolveCommand.js';
+import { SLEEP_TIMER_CHOICES, SLEEP_AT_VIDEO_END } from '../features/sleepTimer.js';
+import { formatSavedTime } from '../features/sponsorblock.js';
+
+export function sleepTimerMenu() {
+    return {
+        name: t('settings.options.videoPlayer.options.sleepTimer.title'),
+        icon: 'TIMER',
+        value: null,
+        menuId: 'tt-sleep-timer',
+        menuHeader: {
+            title: t('settings.options.videoPlayer.options.sleepTimer.title'),
+            subtitle: t('settings.options.videoPlayer.options.sleepTimer.subtitle')
+        },
+        options: SLEEP_TIMER_CHOICES.map((minutes) => {
+            return {
+                name: minutes === 0
+                    ? t('settings.options.videoPlayer.options.sleepTimer.off')
+                    : minutes === SLEEP_AT_VIDEO_END
+                        ? t('settings.options.videoPlayer.options.sleepTimer.endOfVideo')
+                        : t('settings.options.time.minutes', { count: minutes }),
+                key: 'sleepTimer',
+                value: minutes
+            }
+        })
+    };
+}
 
 export default function modernUI(update, parameters) {
     const settings = [
@@ -22,6 +48,12 @@ export default function modernUI(update, parameters) {
             options: [
                 {
                     name: t('settings.options.sponsorblock.options.enableSB'),
+                    subtitle: configRead('sponsorBlockSkipCount') > 0
+                        ? t('settings.options.sponsorblock.options.stats', {
+                            skips: configRead('sponsorBlockSkipCount'),
+                            time: formatSavedTime(configRead('sponsorBlockSecondsSaved'))
+                        })
+                        : undefined,
                     icon: 'MONEY_HAND',
                     value: 'enableSponsorBlock'
                 },
@@ -426,6 +458,7 @@ export default function modernUI(update, parameters) {
                         }
                     })
                 },
+                sleepTimerMenu(),
                 {
                     name: t('settings.options.videoPlayer.options.preferredVideoCodec.title'),
                     icon: 'VIDEO_QUALITY',

@@ -88,7 +88,6 @@ export default function () {
     if (navigator.sendBeacon) {
         const originalSendBeacon = navigator.sendBeacon;
         navigator.sendBeacon = function (url, data) {
-            console.log("Beacon data:", data);
             return originalSendBeacon.apply(this, [redirectUrl(url), data]);
         };
     }

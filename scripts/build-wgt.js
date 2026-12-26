@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
-const { execSync } = require('child_process');
+const { execSync, exec } = require('child_process');
 
 const rootDir = path.resolve(__dirname, '..');
 const modsDir = path.join(rootDir, 'mods');
@@ -18,6 +18,17 @@ const releaseDir = path.join(rootDir, 'release');
 function run(cmd, cwd) {
     console.log(`\n> [${path.relative(rootDir, cwd) || '.'}] ${cmd}`);
     execSync(cmd, { cwd, stdio: 'inherit' });
+}
+
+function runAsync(cmd, cwd) {
+    const label = `[${path.relative(rootDir, cwd) || '.'}] ${cmd}`;
+    return new Promise((resolve, reject) => {
+        exec(cmd, { cwd, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
+            console.log(`\n> ${label}\n${stdout}${stderr}`);
+            if (err) reject(new Error(`${label} failed with exit code ${err.code}`));
+            else resolve();
+        });
+    });
 }
 
 function ensureInstalled(dir) {
@@ -153,18 +164,18 @@ function createZipArchive(sourceDir, outFile) {
     return files.length;
 }
 
-function main() {
+async function main() {
     const noPack = process.argv.includes('--no-pack');
 
     console.log('=== Building TizenTubeX ===');
-    ensureInstalled(modsDir);
-    run('npm run build', modsDir);
+    [modsDir, dialServiceDir, standaloneServiceDir].forEach(ensureInstalled);
 
-    ensureInstalled(dialServiceDir);
-    run('npx rollup -c rollup.config.js', dialServiceDir);
-
-    ensureInstalled(standaloneServiceDir);
-    run('npm run build', standaloneServiceDir);
+    // The three bundles do not read each other's output
+    await Promise.all([
+        runAsync('npm run build', modsDir),
+        runAsync('npx rollup -c rollup.config.js', dialServiceDir),
+        runAsync('npm run build', standaloneServiceDir)
+    ]);
 
     fs.mkdirSync(standaloneDistDir, { recursive: true });
     fs.copyFileSync(path.join(rootDir, 'dist/userScript.js'), path.join(standaloneDistDir, 'userScript.js'));
@@ -199,4 +210,7 @@ function main() {
     }
 }
 
-main();
+main().catch(err => {
+    console.error(err.message);
+    process.exit(1);
+});

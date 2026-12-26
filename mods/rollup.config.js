@@ -6,11 +6,24 @@ import commonjs from '@rollup/plugin-commonjs';
 import replace from '@rollup/plugin-replace';
 import json from '@rollup/plugin-json';
 
+const TRANSLATION_FILE = /translations[\\/]resources[\\/][^\\/]+\.json$/;
+
+// Emit translations as JSON strings so the TV parses one language at startup instead of all of them.
+const lazyTranslations = {
+    name: 'lazy-translations',
+    transform(code, id) {
+        if (!TRANSLATION_FILE.test(id)) return null;
+        const text = JSON.stringify(JSON.parse(code));
+        return { code: `export default ${JSON.stringify(text)};`, map: { mappings: '' } };
+    }
+};
+
 export default {
     input: "userScript.js",
     output: { file: "../dist/userScript.js", format: "iife" },
     plugins: [
-        json(),
+        lazyTranslations,
+        json({ exclude: TRANSLATION_FILE }),
         string({
             include: "**/*.css",
         }),

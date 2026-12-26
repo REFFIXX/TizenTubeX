@@ -11,12 +11,18 @@ function normalizeLang(raw) {
   if (lower.startsWith('pt-pt')) return 'pt-PT';
   if (lower.startsWith('pt')) return 'pt-BR';
   if (lower.startsWith('es-419')) return 'es-419';
-  if (lower.startsWith('fi')) return 'fi-FI';
+  if (lower === 'fi' || lower.startsWith('fi-')) return 'fi-FI';
   if (lower.startsWith('zh-tw') || lower.startsWith('zh-hant') || lower.startsWith('zh-hk')) return 'zh-TW';
   if (lower.startsWith('zh')) return 'zh-CN';
   if (lower.startsWith('sr-latn')) return 'sr-Latn';
   const base = lower.split('-')[0];
   return resources[base] ? base : 'en';
+}
+
+// The bundle ships each language as a JSON string, so only the ones in use are ever parsed.
+function readBundle(lang) {
+  const translation = resources[lang].translation;
+  return typeof translation === 'string' ? JSON.parse(translation) : translation;
 }
 
 const initialLang = normalizeLang(
@@ -32,6 +38,9 @@ function syncYtLanguage() {
   if (!ytLang) return false;
   const targetLang = normalizeLang(ytLang);
   if (targetLang && targetLang !== i18n.language) {
+    if (!i18n.hasResourceBundle(targetLang, 'translation')) {
+      i18n.addResourceBundle(targetLang, 'translation', readBundle(targetLang));
+    }
     i18n.changeLanguage(targetLang);
   }
   return true;
@@ -54,11 +63,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 }
 
 function InitI18next(lng) {
+  const initial = { en: { translation: readBundle('en') } };
+  if (lng !== 'en') initial[lng] = { translation: readBundle(lng) };
   i18n
     .init({
       lng,
       fallbackLng: 'en',
-      resources,
+      resources: initial,
       debug: false,
       interpolation: {
         escapeValue: false,

@@ -18,9 +18,12 @@ if (updateTimer && typeof updateTimer.unref === 'function') updateTimer.unref();
 
 export function selectTizenUpdateUrl(assets) {
     const list = Array.isArray(assets) ? assets : [];
-    const wgt = list.find(asset => typeof asset?.name === 'string'
+    const packages = list.filter(asset => typeof asset?.name === 'string'
         && asset.name.toLowerCase().endsWith('.wgt')
         && asset.browser_download_url);
+    // GitHub does not guarantee asset order, and the starter is a different app.
+    const wgt = packages.find(asset => /cobalt/i.test(asset.name))
+        || packages.find(asset => !/starter/i.test(asset.name));
     return wgt ? wgt.browser_download_url : null;
 }
 
